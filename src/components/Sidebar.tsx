@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, List, X, LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { createNewChat, saveCurrentChat, resetCurrentChat } from '@/lib/api';
 
 interface NavItem {
   id: string;
@@ -49,6 +51,8 @@ const featuredNavItems: NavItem[] = [
 const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   const [isOpen, setIsOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
+  const [isCreatingChat, setIsCreatingChat] = useState(false);
+  const router = useRouter();
 
   // Handle responsive behavior
   useEffect(() => {
@@ -68,6 +72,40 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
 
   const toggleSidebar = () => {
     setIsOpen(!isOpen);
+  };
+
+  const handleNewChat = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    
+    // If already creating a chat, don't trigger again
+    if (isCreatingChat) return;
+    
+    try {
+      setIsCreatingChat(true);
+      
+      // Clear any existing chat from localStorage first
+      resetCurrentChat();
+      
+      // Dispatch a custom event to notify dashboard about the reset
+      window.dispatchEvent(new CustomEvent('chat-reset'));
+      
+      // Then create the new chat
+      const chatData = await createNewChat();
+      saveCurrentChat(chatData);
+      
+      // Dispatch a custom event to notify dashboard about the new chat
+      window.dispatchEvent(new CustomEvent('chat-created', { 
+        detail: { chatId: chatData.chat_id } 
+      }));
+      
+      // Navigate to dashboard to show the new chat
+      // This forces a complete refresh of the dashboard
+      router.push('/dashboard');
+    } catch (error) {
+      console.error("Failed to create new chat:", error);
+    } finally {
+      setIsCreatingChat(false);
+    }
   };
 
   // Mobile sidebar toggle button
@@ -113,9 +151,10 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
               <ul className="space-y-1">
                 {featuredNavItems.map((item) => (
                   <li key={item.id}>
-                    <Link 
+                    <a 
                       href={item.path || `#${item.id}`}
-                      className="flex items-center justify-between px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
+                      onClick={item.id === "contact-lens" ? handleNewChat : undefined}
+                      className={`flex items-center justify-between px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
                     >
                       <span>{item.title}</span>
                       {item.count !== undefined && (
@@ -123,7 +162,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
                           {item.count}
                         </span>
                       )}
-                    </Link>
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -131,9 +170,10 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
               <ul className="space-y-2">
                 {featuredNavItems.map((item) => (
                   <li key={item.id} className="flex justify-center">
-                    <Link 
+                    <a 
                       href={item.path || `#${item.id}`}
-                      className="p-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700"
+                      onClick={item.id === "contact-lens" ? handleNewChat : undefined}
+                      className={`p-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
                       title={item.title}
                     >
                       {item.icon ? (
@@ -143,7 +183,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
                           {item.title.charAt(0)}
                         </span>
                       )}
-                    </Link>
+                    </a>
                   </li>
                 ))}
               </ul>

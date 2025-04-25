@@ -1,0 +1,194 @@
+// API base URL
+export const BASE_URL = 'http://18.210.6.21:8000/api/v1';
+
+// User related endpoints
+export const API_ENDPOINTS = {
+  LOGIN: `${BASE_URL}/users/login`,
+  REGISTER: `${BASE_URL}/users/register`,
+  NEW_CHAT: `${BASE_URL}/users/chat/new`,
+  QUERY_CHAT: (chatId: string) => `${BASE_URL}/users/chat/${chatId}/query`,
+};
+
+// Types
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  name?: string;
+  email: string;
+  password: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string | null;
+  is_active: boolean;
+  is_superuser: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LoginResponse {
+  access_token: string;
+  user: User;
+}
+
+export interface ChatResponse {
+  chat_id: string;
+  title: string;
+  created_at: string;
+}
+
+export interface QueryRequest {
+  message: string;
+}
+
+export interface SourceDocument {
+  content: string;
+  metadata: {
+    [key: string]: any;
+    source: string;
+    page?: number;
+    title?: string;
+  };
+  relevance_score: number;
+  source_type: string;
+  content_type: string;
+  confidence: number;
+}
+
+export interface QueryResponse {
+  status: string;
+  message: string;
+  answer: string;
+  source_documents: SourceDocument[];
+  best_match_source_type: string;
+}
+
+// Authentication API functions
+export const loginUser = async (data: LoginRequest): Promise<LoginResponse> => {
+  const response = await fetch(API_ENDPOINTS.LOGIN, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Login failed');
+  }
+
+  return response.json();
+};
+
+export const registerUser = async (data: RegisterRequest): Promise<User> => {
+  const response = await fetch(API_ENDPOINTS.REGISTER, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Registration failed');
+  }
+
+  return response.json();
+};
+
+// Local storage helpers
+export const saveUserData = (data: LoginResponse) => {
+  localStorage.setItem('token', data.access_token);
+  localStorage.setItem('user', JSON.stringify(data.user));
+};
+
+export const getUserData = () => {
+  const user = localStorage.getItem('user');
+  return user ? JSON.parse(user) : null;
+};
+
+export const getToken = () => {
+  return localStorage.getItem('token');
+};
+
+export const clearUserData = () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+};
+
+export const isAuthenticated = () => {
+  return !!getToken();
+};
+
+// Chat API functions
+export const createNewChat = async (): Promise<ChatResponse> => {
+  const token = getToken();
+  
+  if (!token) {
+    throw new Error('Authentication required');
+  }
+  
+  const response = await fetch(API_ENDPOINTS.NEW_CHAT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    }
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Failed to create new chat');
+  }
+
+  return response.json();
+};
+
+// Local storage helpers for chat
+export const saveCurrentChat = (chatData: ChatResponse) => {
+  localStorage.setItem('currentChat', JSON.stringify(chatData));
+};
+
+export const getCurrentChat = () => {
+  const chat = localStorage.getItem('currentChat');
+  return chat ? JSON.parse(chat) : null;
+};
+
+export const resetCurrentChat = () => {
+  localStorage.removeItem('currentChat');
+};
+
+export const queryChatMessage = async (chatId: string, message: string): Promise<QueryResponse> => {
+  const token = getToken();
+  
+  if (!token) {
+    throw new Error('Authentication required');
+  }
+  
+  if (!chatId) {
+    throw new Error('Chat ID is required');
+  }
+  
+  const response = await fetch(API_ENDPOINTS.QUERY_CHAT(chatId), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ message })
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Failed to send message');
+  }
+
+  return response.json();
+}; 

@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import Sidebar from "@/components/Sidebar";
 import SettingsModal from "@/components/SettingsModal";
+import { useRouter } from "next/navigation";
 import { 
   Send, 
   Search, 
@@ -14,12 +15,15 @@ import {
   Upload, 
   LogOut 
 } from "lucide-react";
+import { useAuthProtection } from '@/lib/auth';
+import { getUserData, clearUserData, getCurrentChat, queryChatMessage, resetCurrentChat } from '@/lib/api';
 
 interface Message {
   id: string;
   content: string;
   isUser: boolean;
   timestamp: Date;
+  isLoading?: boolean;
 }
 
 export default function Dashboard() {
@@ -32,15 +36,116 @@ export default function Dashboard() {
     },
   ]);
   const [inputValue, setInputValue] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
   const [savedMemoryFull, setSavedMemoryFull] = useState(true);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [currentChat, setCurrentChat] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [isAtBottom, setIsAtBottom] = useState(true);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  // Protect this route - redirect to login if not authenticated
+  useAuthProtection();
+
+  // Reset messages to initial state
+  const resetMessages = () => {
+    setMessages([
+      {
+        id: "1",
+        content: "Hey! How can I help you today? 😊",
+        isUser: false,
+        timestamp: new Date(),
+      },
+    ]);
+  };
+
+  // Listen for route changes to update the chat
+  useEffect(() => {
+    // Check for chat data on initial load and every time the route changes
+    const checkChat = () => {
+      const chat = getCurrentChat();
+      
+      // If chat has changed or a new chat is created, reset messages
+      if (chat && (!currentChat || chat.chat_id !== currentChat.chat_id)) {
+        // Reset messages when a new chat is created or when switching chats
+        resetMessages();
+        setCurrentChat(chat);
+      } else if (!chat && currentChat) {
+        // If chat was removed, clear current chat
+        setCurrentChat(null);
+      } else if (chat && !currentChat) {
+        // If we have a chat in storage but not in state
+        setCurrentChat(chat);
+        // Also reset messages when restoring a chat from storage
+        resetMessages();
+      }
+    };
+    
+    // Run initial check
+    checkChat();
+    
+    // Set up local storage event listener to detect changes from other tabs
+    window.addEventListener('storage', checkChat);
+    
+    return () => {
+      window.removeEventListener('storage', checkChat);
+    };
+  }, [currentChat]);
+  
+  // Refresh chat when focus returns to window (useful for detecting changes from other tabs)
+  useEffect(() => {
+    const handleFocus = () => {
+      const chat = getCurrentChat();
+      if (chat && (!currentChat || chat.chat_id !== currentChat.chat_id)) {
+        setCurrentChat(chat);
+      }
+    };
+    
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [currentChat]);
+
+  // Listen for custom chat events
+  useEffect(() => {
+    const handleChatReset = () => {
+      resetMessages();
+      setCurrentChat(null);
+    };
+
+    const handleChatCreated = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      if (customEvent.detail && customEvent.detail.chatId) {
+        // Ensure messages are reset when a new chat is created
+        resetMessages();
+        
+        // Refresh the chat data from localStorage
+        const chat = getCurrentChat();
+        if (chat) {
+          setCurrentChat(chat);
+        }
+      }
+    };
+
+    // Add event listeners
+    window.addEventListener('chat-reset', handleChatReset);
+    window.addEventListener('chat-created', handleChatCreated);
+
+    return () => {
+      window.removeEventListener('chat-reset', handleChatReset);
+      window.removeEventListener('chat-created', handleChatCreated);
+    };
+  }, []);
+
+  // Handle user logout
+  const handleLogout = () => {
+    clearUserData();
+    router.push('/login');
+  };
 
   // Scroll to bottom when new messages are added
   useEffect(() => {
@@ -87,9 +192,17 @@ export default function Dashboard() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputValue.trim()) return;
+    if (!inputValue.trim() || isProcessing) return;
+
+    // Get chat ID from current chat
+    const chatId = currentChat?.chat_id;
+    if (!chatId) {
+      // If no chat ID is available, show an error or create a new chat
+      console.error("No active chat found");
+      return;
+    }
 
     // Add user message
     const userMessage: Message = {
@@ -99,24 +212,54 @@ export default function Dashboard() {
       timestamp: new Date(),
     };
 
-    setMessages((prev) => [...prev, userMessage]);
+    // Clear input and add loading state
+    const userInput = inputValue;
     setInputValue("");
-
-    // Simulate AI response after a short delay
-    setTimeout(() => {
-      const botResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        content: `Creating a Next.js project is pretty simple. Here's a step-by-step guide to get you started:`,
+    setMessages((prev) => [...prev, userMessage]);
+    
+    // Add a loading message for the AI response
+    const loadingMessageId = (Date.now() + 1).toString();
+    setMessages((prev) => [...prev, {
+      id: loadingMessageId,
+      content: "Thinking...",
+      isUser: false,
+      isLoading: true,
+      timestamp: new Date(),
+    }]);
+    
+    // Set processing state
+    setIsProcessing(true);
+    
+    try {
+      // Call the API to get the AI response
+      const response = await queryChatMessage(chatId, userInput);
+      
+      // Remove the loading message and add the real response
+      setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
+      setMessages((prev) => [...prev, {
+        id: (Date.now() + 2).toString(),
+        content: response.answer,
         isUser: false,
         timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, botResponse]);
-    }, 1000);
-
-    // Focus input after sending
-    setTimeout(() => {
-      inputRef.current?.focus();
-    }, 100);
+      }]);
+    } catch (error) {
+      // Handle errors - remove loading message and show error
+      setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
+      setMessages((prev) => [...prev, {
+        id: (Date.now() + 2).toString(),
+        content: "Sorry, I encountered an error while processing your request. Please try again.",
+        isUser: false,
+        timestamp: new Date(),
+      }]);
+      console.error("Error sending message:", error);
+    } finally {
+      setIsProcessing(false);
+      
+      // Focus input after sending
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 100);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -152,13 +295,14 @@ export default function Dashboard() {
         <nav className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center space-x-4">
             <h1 className="text-lg font-semibold text-gray-800 dark:text-white">
-              Contact Lens
+              {currentChat ? currentChat.title : "Contact Lens"}
             </h1>
             <div className="hidden md:flex items-center text-sm text-gray-500 dark:text-gray-400">
-              {/* <span className={`flex items-center ${savedMemoryFull ? "text-orange-500" : "text-green-500"}`}>
-                {savedMemoryFull ? "Saved memory full" : "Memory available"}
-                {savedMemoryFull ? null : <Check size={16} className="ml-1" />}
-              </span> */}
+              {currentChat && (
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  {new Date(currentChat.created_at).toLocaleDateString()}
+                </span>
+              )}
             </div>
           </div>
 
@@ -199,7 +343,10 @@ export default function Dashboard() {
                   <Upload size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
                   <span className="text-gray-800 dark:text-white">Upgrade Plan</span>
                 </div>
-                <div className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer">
+                <div 
+                  className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
+                  onClick={handleLogout}
+                >
                   <LogOut size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
                   <span className="text-gray-800 dark:text-white">Log out</span>
                 </div>
@@ -213,6 +360,21 @@ export default function Dashboard() {
           ref={chatContainerRef}
           className="flex-1 overflow-y-auto p-4 scroll-smooth max-w-3xl mx-auto w-full"
         >
+          {/* Show a welcome message if there's no chat yet */}
+          {!currentChat && (
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center p-6 max-w-md">
+                <h2 className="text-xl font-semibold text-gray-800 dark:text-white mb-2">
+                  Welcome to Contact Lens
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 mb-4">
+                  Click on "Contact Lens" in the sidebar to start a new chat.
+                </p>
+              </div>
+            </div>
+          )}
+          
+          {/* Display messages */}
           {messages.map((message) => (
             <div key={message.id} className="flex mb-6 w-full">
               <div
@@ -220,7 +382,7 @@ export default function Dashboard() {
                   message.isUser
                     ? "bg-blue-500 text-white ml-auto"
                     : "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-white"
-                }`}
+                } ${message.isLoading ? "animate-pulse" : ""}`}
               >
                 {message.content}
               </div>
@@ -254,19 +416,20 @@ export default function Dashboard() {
                 value={inputValue}
                 onChange={handleInput}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask anything"
+                placeholder={currentChat ? "Type your message..." : "Click 'Contact Lens' in the sidebar to start a chat"}
                 className="w-full py-3 pl-4 pr-12 bg-gray-100 dark:bg-gray-700 rounded-lg resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-white"
                 rows={1}
                 style={{ minHeight: "56px" }}
+                disabled={!currentChat || isProcessing}
               />
               <div className="absolute right-2 flex gap-2">
                 <button
                   type="submit"
-                  disabled={!inputValue.trim()}
+                  disabled={!inputValue.trim() || !currentChat || isProcessing}
                   className={`p-2 rounded-md ${
-                    inputValue.trim()
+                    inputValue.trim() && currentChat && !isProcessing
                       ? "text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-700"
-                      : "text-gray-400"
+                      : "text-gray-400 cursor-not-allowed"
                   }`}
                 >
                   <Send size={20} />

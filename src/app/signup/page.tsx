@@ -1,18 +1,55 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { registerUser, loginUser, saveUserData } from "@/lib/api";
+import { useRedirectIfAuthenticated } from "@/lib/auth";
 
 export default function Signup() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
   const router = useRouter();
+  
+  // Redirect to dashboard if already logged in
+  useRedirectIfAuthenticated();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Clear error when inputs change
+  useEffect(() => {
+    setError("");
+  }, [name, email, password]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // API integration will be added later
-    console.log({ name, email, password });
+    setIsLoading(true);
+    setError("");
+    
+    try {
+      // Create register data object, only include name if provided
+      const registerData = {
+        email,
+        password,
+        ...(name ? { name } : {})
+      };
+      
+      // Register the user
+      await registerUser(registerData);
+      
+      // After successful registration, log the user in automatically
+      const loginResponse = await loginUser({ email, password });
+      
+      // Save user data to localStorage
+      saveUserData(loginResponse);
+      
+      // Redirect to dashboard
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration failed. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -26,6 +63,12 @@ export default function Signup() {
             Join us today
           </p>
         </div>
+
+        {error && (
+          <div className="p-3 bg-red-100 border border-red-400 text-red-700 rounded">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
           <div className="space-y-4">
@@ -43,6 +86,7 @@ export default function Signup() {
                 onChange={(e) => setName(e.target.value)}
                 className="mt-1 block w-full px-3 py-2 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-800 dark:text-white"
                 placeholder="Enter your name"
+                disabled={isLoading}
               />
             </div>
 
@@ -61,6 +105,7 @@ export default function Signup() {
                 onChange={(e) => setEmail(e.target.value)}
                 className="mt-1 block w-full px-3 py-2 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-800 dark:text-white"
                 placeholder="Enter your email"
+                disabled={isLoading}
               />
             </div>
 
@@ -79,6 +124,7 @@ export default function Signup() {
                 onChange={(e) => setPassword(e.target.value)}
                 className="mt-1 block w-full px-3 py-2 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-800 dark:text-white"
                 placeholder="Enter your password"
+                disabled={isLoading}
               />
             </div>
           </div>
@@ -86,9 +132,10 @@ export default function Signup() {
           <div>
             <button
               type="submit"
-              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-500 hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              disabled={isLoading}
+              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-500 hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
             >
-              Sign up
+              {isLoading ? "Creating account..." : "Sign up"}
             </button>
           </div>
 
@@ -99,6 +146,7 @@ export default function Signup() {
                 type="button"
                 onClick={() => router.push("/login")}
                 className="font-medium text-blue-500 hover:text-blue-600"
+                disabled={isLoading}
               >
                 Sign in
               </button>
