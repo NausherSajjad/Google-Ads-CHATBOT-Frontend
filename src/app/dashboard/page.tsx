@@ -358,7 +358,7 @@ export default function Dashboard() {
         {/* Chat Container */}
         <div
           ref={chatContainerRef}
-          className="flex-1 overflow-y-auto p-4 scroll-smooth max-w-3xl mx-auto w-full"
+          className="flex-1 overflow-y-auto p-4 scroll-smooth w-full"
         >
           {/* Show a welcome message if there's no chat yet */}
           {!currentChat && (
