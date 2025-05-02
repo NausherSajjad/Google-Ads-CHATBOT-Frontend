@@ -79,7 +79,7 @@ export default function Dashboard() {
     }
   };
 
-  // Handle chat selection and new chat creation
+  // Handle chat selection
   useEffect(() => {
     const handleChatSelect = (event: Event) => {
       const customEvent = event as CustomEvent;
@@ -110,20 +110,24 @@ export default function Dashboard() {
               id: `${item.chat_id}-${item.date}-${item.time}-bot`,
               content: item.answer,
               isUser: false,
-              timestamp: new Date(`${item.date} ${item.time}`)
+              timestamp: new Date(`${item.chat_id}-${item.date}-${item.time}-bot`)
             }
           ]);
 
           // Set current chat and messages
+          const firstMessage = chatMessages[0];
+          const chatDate = new Date(`${firstMessage.date} ${firstMessage.time}`);
+          
           setCurrentChat({
             chat_id: chatId,
-            title: chatMessages[0].chat_title
+            title: firstMessage.chat_title,
+            created_at: chatDate.toISOString()
           });
           setMessages(formattedMessages);
           saveCurrentChat({
             chat_id: chatId,
-            title: chatMessages[0].chat_title,
-            created_at: chatMessages[0].date
+            title: firstMessage.chat_title,
+            created_at: chatDate.toISOString()
           });
         }
       }
