@@ -16,7 +16,15 @@ import {
   LogOut 
 } from "lucide-react";
 import { useAuthProtection } from '@/lib/auth';
-import { getUserData, clearUserData, getCurrentChat, queryChatMessage, resetCurrentChat } from '@/lib/api';
+import { 
+  getUserData, 
+  clearAllData, 
+  getCurrentChat, 
+  queryChatMessage, 
+  resetCurrentChat,
+  createNewChat,
+  saveCurrentChat
+} from '@/lib/api';
 
 interface Message {
   id: string;
@@ -27,20 +35,14 @@ interface Message {
 }
 
 export default function Dashboard() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      content: "Hey! How can I help you today? 😊",
-      isUser: false,
-      timestamp: new Date(),
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [savedMemoryFull, setSavedMemoryFull] = useState(true);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [currentChat, setCurrentChat] = useState<any>(null);
+  const [isInitialized, setIsInitialized] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -52,98 +54,99 @@ export default function Dashboard() {
   // Protect this route - redirect to login if not authenticated
   useAuthProtection();
 
+  // Handle new chat creation
+  useEffect(() => {
+    const handleNewChat = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      if (customEvent.detail && customEvent.detail.chatData) {
+        setCurrentChat(customEvent.detail.chatData);
+        setMessages([{
+          id: "1",
+          content: "Hey! How can I help you today? 😊",
+          isUser: false,
+          timestamp: new Date(),
+        }]);
+      }
+    };
+
+    window.addEventListener('new-chat-created', handleNewChat);
+    return () => {
+      window.removeEventListener('new-chat-created', handleNewChat);
+    };
+  }, []);
+
+  // Create new chat on initial load if none exists
+  useEffect(() => {
+    const initializeChat = async () => {
+      if (isInitialized) return;
+      
+      try {
+        const existingChat = getCurrentChat();
+        if (!existingChat) {
+          const newChat = await createNewChat();
+          saveCurrentChat(newChat);
+          setCurrentChat(newChat);
+          setMessages([{
+            id: "1",
+            content: "Hey! How can I help you today? 😊",
+            isUser: false,
+            timestamp: new Date(),
+          }]);
+        } else {
+          setCurrentChat(existingChat);
+          setMessages([{
+            id: "1",
+            content: "Hey! How can I help you today? 😊",
+            isUser: false,
+            timestamp: new Date(),
+          }]);
+        }
+        setIsInitialized(true);
+      } catch (error) {
+        console.error("Failed to initialize chat:", error);
+      }
+    };
+
+    initializeChat();
+  }, [isInitialized]);
+
   // Reset messages to initial state
   const resetMessages = () => {
-    setMessages([
-      {
-        id: "1",
-        content: "Hey! How can I help you today? 😊",
-        isUser: false,
-        timestamp: new Date(),
-      },
-    ]);
+    setMessages([{
+      id: "1",
+      content: "Hey! How can I help you today? 😊",
+      isUser: false,
+      timestamp: new Date(),
+    }]);
   };
 
   // Listen for route changes to update the chat
   useEffect(() => {
-    // Check for chat data on initial load and every time the route changes
     const checkChat = () => {
       const chat = getCurrentChat();
       
-      // If chat has changed or a new chat is created, reset messages
       if (chat && (!currentChat || chat.chat_id !== currentChat.chat_id)) {
-        // Reset messages when a new chat is created or when switching chats
         resetMessages();
         setCurrentChat(chat);
       } else if (!chat && currentChat) {
-        // If chat was removed, clear current chat
         setCurrentChat(null);
       } else if (chat && !currentChat) {
-        // If we have a chat in storage but not in state
         setCurrentChat(chat);
-        // Also reset messages when restoring a chat from storage
         resetMessages();
       }
     };
     
-    // Run initial check
     checkChat();
-    
-    // Set up local storage event listener to detect changes from other tabs
     window.addEventListener('storage', checkChat);
     
     return () => {
       window.removeEventListener('storage', checkChat);
     };
   }, [currentChat]);
-  
-  // Refresh chat when focus returns to window (useful for detecting changes from other tabs)
-  useEffect(() => {
-    const handleFocus = () => {
-      const chat = getCurrentChat();
-      if (chat && (!currentChat || chat.chat_id !== currentChat.chat_id)) {
-        setCurrentChat(chat);
-      }
-    };
-    
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [currentChat]);
-
-  // Listen for custom chat events
-  useEffect(() => {
-    const handleChatReset = () => {
-      resetMessages();
-      setCurrentChat(null);
-    };
-
-    const handleChatCreated = (event: Event) => {
-      const customEvent = event as CustomEvent;
-      if (customEvent.detail && customEvent.detail.chatId) {
-        // Ensure messages are reset when a new chat is created
-        resetMessages();
-        
-        // Refresh the chat data from localStorage
-        const chat = getCurrentChat();
-        if (chat) {
-          setCurrentChat(chat);
-        }
-      }
-    };
-
-    // Add event listeners
-    window.addEventListener('chat-reset', handleChatReset);
-    window.addEventListener('chat-created', handleChatCreated);
-
-    return () => {
-      window.removeEventListener('chat-reset', handleChatReset);
-      window.removeEventListener('chat-created', handleChatCreated);
-    };
-  }, []);
 
   // Handle user logout
   const handleLogout = () => {
-    clearUserData();
+    clearAllData();
     router.push('/login');
   };
 
@@ -196,15 +199,12 @@ export default function Dashboard() {
     e.preventDefault();
     if (!inputValue.trim() || isProcessing) return;
 
-    // Get chat ID from current chat
     const chatId = currentChat?.chat_id;
     if (!chatId) {
-      // If no chat ID is available, show an error or create a new chat
       console.error("No active chat found");
       return;
     }
 
-    // Add user message
     const userMessage: Message = {
       id: Date.now().toString(),
       content: inputValue,
@@ -212,12 +212,10 @@ export default function Dashboard() {
       timestamp: new Date(),
     };
 
-    // Clear input and add loading state
     const userInput = inputValue;
     setInputValue("");
     setMessages((prev) => [...prev, userMessage]);
     
-    // Add a loading message for the AI response
     const loadingMessageId = (Date.now() + 1).toString();
     setMessages((prev) => [...prev, {
       id: loadingMessageId,
@@ -227,14 +225,11 @@ export default function Dashboard() {
       timestamp: new Date(),
     }]);
     
-    // Set processing state
     setIsProcessing(true);
     
     try {
-      // Call the API to get the AI response
       const response = await queryChatMessage(chatId, userInput);
       
-      // Remove the loading message and add the real response
       setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
       setMessages((prev) => [...prev, {
         id: (Date.now() + 2).toString(),
@@ -242,8 +237,10 @@ export default function Dashboard() {
         isUser: false,
         timestamp: new Date(),
       }]);
+
+      // Dispatch event to update sidebar chat history
+      window.dispatchEvent(new CustomEvent('chat-updated'));
     } catch (error) {
-      // Handle errors - remove loading message and show error
       setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
       setMessages((prev) => [...prev, {
         id: (Date.now() + 2).toString(),
@@ -255,7 +252,6 @@ export default function Dashboard() {
     } finally {
       setIsProcessing(false);
       
-      // Focus input after sending
       setTimeout(() => {
         inputRef.current?.focus();
       }, 100);
@@ -360,20 +356,6 @@ export default function Dashboard() {
           ref={chatContainerRef}
           className="flex-1 overflow-y-auto p-4 scroll-smooth w-full"
         >
-          {/* Show a welcome message if there's no chat yet */}
-          {!currentChat && (
-            <div className="flex items-center justify-center h-full">
-              <div className="text-center p-6 max-w-md">
-                <h2 className="text-xl font-semibold text-gray-800 dark:text-white mb-2">
-                  Welcome to Contact Lens
-                </h2>
-                <p className="text-gray-600 dark:text-gray-400 mb-4">
-                  Click on "Contact Lens" in the sidebar to start a new chat.
-                </p>
-              </div>
-            </div>
-          )}
-          
           {/* Display messages */}
           {messages.map((message) => (
             <div key={message.id} className="flex mb-6 w-full">

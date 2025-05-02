@@ -7,6 +7,7 @@ export const API_ENDPOINTS = {
   REGISTER: `${BASE_URL}/users/register`,
   NEW_CHAT: `${BASE_URL}/users/chat/new`,
   QUERY_CHAT: (chatId: string) => `${BASE_URL}/users/chat/${chatId}/query`,
+  CHAT_HISTORY: (timePeriod: string) => `${BASE_URL}/users/chat/history?time_period=${timePeriod}`,
 };
 
 // Types
@@ -66,6 +67,14 @@ export interface QueryResponse {
   answer: string;
   source_documents: SourceDocument[];
   best_match_source_type: string;
+}
+
+export interface ChatHistoryItem {
+  query: string;
+  answer: string;
+  date: string;
+  chat_id: string;
+  chat_title: string;
 }
 
 // Authentication API functions
@@ -191,4 +200,32 @@ export const queryChatMessage = async (chatId: string, message: string): Promise
   }
 
   return response.json();
+};
+
+export const getChatHistory = async (timePeriod: 'today' | 'week' | 'month'): Promise<ChatHistoryItem[]> => {
+  const token = getToken();
+  
+  if (!token) {
+    throw new Error('Authentication required');
+  }
+  
+  const response = await fetch(API_ENDPOINTS.CHAT_HISTORY(timePeriod), {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Failed to fetch chat history');
+  }
+
+  return response.json();
+};
+
+export const clearAllData = () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  localStorage.removeItem('currentChat');
 }; 

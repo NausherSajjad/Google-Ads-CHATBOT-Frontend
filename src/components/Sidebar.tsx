@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Menu, List, X, LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createNewChat, saveCurrentChat, resetCurrentChat } from '@/lib/api';
+import { createNewChat, saveCurrentChat, resetCurrentChat, getChatHistory, ChatHistoryItem } from '@/lib/api';
 
 interface NavItem {
   id: string;
@@ -12,46 +12,29 @@ interface NavItem {
   count?: number;
 }
 
-interface SidebarProps {
-  className?: string;
-}
-
 interface NavGroup {
   label: string;
   items: NavItem[];
 }
 
-// Sample navigation data - replace with your actual data
-const recentNavItems: NavGroup[] = [
-  {
-    label: "Today",
-    items: [
-      { id: "create-nextjs", title: "Create Next.js Project" },
-    ]
-  },
-  {
-    label: "Previous 7 Days",
-    items: [
-      { id: "api-integration", title: "API Integration and Storage" },
-      { id: "logo-click", title: "Logo Click Navigation Path" },
-      { id: "ai-integration", title: "AI Integration and Tools" },
-      { id: "script-form", title: "Script Form Issue Explanation" },
-      { id: "push-code", title: "Push code to main" },
-      { id: "manage-py", title: "Manage.py file not found" },
-    ]
-  }
-];
-
-const featuredNavItems: NavItem[] = [
-  { id: "contact-lens", title: "Contact Lens" },
-  { id: "explore", title: "Explore Contact Lens" },
-  { id: "library", title: "Library", count: 1 },
-];
+interface SidebarProps {
+  className?: string;
+}
 
 const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   const [isOpen, setIsOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   const [isCreatingChat, setIsCreatingChat] = useState(false);
+  const [chatHistory, setChatHistory] = useState<{
+    today: ChatHistoryItem[];
+    week: ChatHistoryItem[];
+    month: ChatHistoryItem[];
+  }>({
+    today: [],
+    week: [],
+    month: []
+  });
+  const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
   // Handle responsive behavior
@@ -70,6 +53,37 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  // Fetch chat history
+  const fetchChatHistory = async () => {
+    try {
+      setIsLoading(true);
+      const [today, week, month] = await Promise.all([
+        getChatHistory('today'),
+        getChatHistory('week'),
+        getChatHistory('month')
+      ]);
+      setChatHistory({ today, week, month });
+    } catch (error) {
+      console.error('Failed to fetch chat history:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Initial fetch and setup event listener for chat updates
+  useEffect(() => {
+    fetchChatHistory();
+
+    const handleChatUpdate = () => {
+      fetchChatHistory();
+    };
+
+    window.addEventListener('chat-updated', handleChatUpdate);
+    return () => {
+      window.removeEventListener('chat-updated', handleChatUpdate);
+    };
+  }, []);
+
   const toggleSidebar = () => {
     setIsOpen(!isOpen);
   };
@@ -77,30 +91,19 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   const handleNewChat = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     
-    // If already creating a chat, don't trigger again
     if (isCreatingChat) return;
     
     try {
       setIsCreatingChat(true);
-      
-      // Clear any existing chat from localStorage first
+      // Clear any existing chat data
       resetCurrentChat();
-      
-      // Dispatch a custom event to notify dashboard about the reset
-      window.dispatchEvent(new CustomEvent('chat-reset'));
-      
-      // Then create the new chat
+      // Create new chat
       const chatData = await createNewChat();
       saveCurrentChat(chatData);
-      
-      // Dispatch a custom event to notify dashboard about the new chat
-      window.dispatchEvent(new CustomEvent('chat-created', { 
-        detail: { chatId: chatData.chat_id } 
+      // Dispatch event to notify dashboard about the new chat
+      window.dispatchEvent(new CustomEvent('new-chat-created', { 
+        detail: { chatData } 
       }));
-      
-      // Navigate to dashboard to show the new chat
-      // This forces a complete refresh of the dashboard
-      router.push('/dashboard');
     } catch (error) {
       console.error("Failed to create new chat:", error);
     } finally {
@@ -122,6 +125,41 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   if (!isOpen && isMobile) {
     return <MobileToggle />;
   }
+
+  // Helper function to get unique chat titles from history
+  const getUniqueChats = (items: ChatHistoryItem[]): NavItem[] => {
+    const uniqueChats = new Map<string, NavItem>();
+    items.forEach(item => {
+      if (!uniqueChats.has(item.chat_id)) {
+        uniqueChats.set(item.chat_id, {
+          id: item.chat_id,
+          title: item.chat_title || item.query // Use query as fallback if chat_title is not available
+        });
+      }
+    });
+    return Array.from(uniqueChats.values());
+  };
+
+  const recentNavItems: NavGroup[] = [
+    {
+      label: "Today",
+      items: getUniqueChats(chatHistory.today)
+    },
+    {
+      label: "Previous 7 Days",
+      items: getUniqueChats(chatHistory.week)
+    },
+    {
+      label: "Previous 30 Days",
+      items: getUniqueChats(chatHistory.month)
+    }
+  ];
+
+  const featuredNavItems: NavItem[] = [
+    { id: "contact-lens", title: "Contact Lens" },
+    { id: "explore", title: "Explore Contact Lens" },
+    { id: "library", title: "Library", count: 1 },
+  ];
 
   return (
     <>
@@ -193,25 +231,37 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
           {/* Recent Conversation Groups */}
           {isOpen && (
             <div className="px-2 pb-4">
-              {recentNavItems.map((group, groupIndex) => (
-                <div key={groupIndex} className="mb-4">
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 px-3 py-2">
-                    {group.label}
-                  </h3>
-                  <ul className="space-y-1">
-                    {group.items.map((item) => (
-                      <li key={item.id}>
-                        <Link 
-                          href={item.path || `#${item.id}`}
-                          className="flex items-center px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
-                        >
-                          <span className="truncate">{item.title}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+              {isLoading ? (
+                <div className="text-center py-4 text-gray-500 dark:text-gray-400">
+                  Loading chat history...
                 </div>
-              ))}
+              ) : (
+                recentNavItems.map((group, groupIndex) => (
+                  <div key={groupIndex} className="mb-4">
+                    <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 px-3 py-2">
+                      {group.label}
+                    </h3>
+                    {group.items.length > 0 ? (
+                      <ul className="space-y-1">
+                        {group.items.map((item) => (
+                          <li key={item.id}>
+                            <Link 
+                              href={`/dashboard?chat=${item.id}`}
+                              className="flex items-center px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
+                            >
+                              <span className="truncate">{item.title}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
+                        No chats found
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           )}
         </div>
