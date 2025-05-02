@@ -73,6 +73,7 @@ export interface ChatHistoryItem {
   query: string;
   answer: string;
   date: string;
+  time: string;
   chat_id: string;
   chat_title: string;
 }

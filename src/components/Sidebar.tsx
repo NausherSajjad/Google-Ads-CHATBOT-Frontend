@@ -17,6 +17,12 @@ interface NavGroup {
   items: NavItem[];
 }
 
+interface ChatGroup {
+  chat_id: string;
+  title: string;
+  messages: ChatHistoryItem[];
+}
+
 interface SidebarProps {
   className?: string;
 }
@@ -74,8 +80,8 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   useEffect(() => {
     fetchChatHistory();
 
-    const handleChatUpdate = () => {
-      fetchChatHistory();
+    const handleChatUpdate = async () => {
+      await fetchChatHistory();
     };
 
     window.addEventListener('chat-updated', handleChatUpdate);
@@ -99,7 +105,6 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
       resetCurrentChat();
       // Create new chat
       const chatData = await createNewChat();
-      saveCurrentChat(chatData);
       // Dispatch event to notify dashboard about the new chat
       window.dispatchEvent(new CustomEvent('new-chat-created', { 
         detail: { chatData } 
@@ -126,32 +131,64 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
     return <MobileToggle />;
   }
 
-  // Helper function to get unique chat titles from history
-  const getUniqueChats = (items: ChatHistoryItem[]): NavItem[] => {
-    const uniqueChats = new Map<string, NavItem>();
+  // Helper function to group chats by chat_id and sort by timestamp
+  const groupChats = (items: ChatHistoryItem[]): ChatGroup[] => {
+    const chatGroups = new Map<string, ChatGroup>();
+    
     items.forEach(item => {
-      if (!uniqueChats.has(item.chat_id)) {
-        uniqueChats.set(item.chat_id, {
-          id: item.chat_id,
-          title: item.chat_title || item.query // Use query as fallback if chat_title is not available
+      if (!chatGroups.has(item.chat_id)) {
+        chatGroups.set(item.chat_id, {
+          chat_id: item.chat_id,
+          title: item.chat_title,
+          messages: []
         });
       }
+      chatGroups.get(item.chat_id)?.messages.push(item);
     });
-    return Array.from(uniqueChats.values());
+
+    // Sort messages within each chat by timestamp
+    chatGroups.forEach(group => {
+      group.messages.sort((a, b) => {
+        const dateA = new Date(`${a.date} ${a.time}`);
+        const dateB = new Date(`${b.date} ${b.time}`);
+        return dateA.getTime() - dateB.getTime();
+      });
+    });
+
+    return Array.from(chatGroups.values());
+  };
+
+  const handleChatSelect = (chatId: string) => {
+    // Dispatch event to notify dashboard about chat selection
+    window.dispatchEvent(new CustomEvent('chat-selected', { 
+      detail: { chatId } 
+    }));
   };
 
   const recentNavItems: NavGroup[] = [
     {
       label: "Today",
-      items: getUniqueChats(chatHistory.today)
+      items: groupChats(chatHistory.today).map(group => ({
+        id: group.chat_id,
+        title: group.title,
+        onClick: () => handleChatSelect(group.chat_id)
+      }))
     },
     {
       label: "Previous 7 Days",
-      items: getUniqueChats(chatHistory.week)
+      items: groupChats(chatHistory.week).map(group => ({
+        id: group.chat_id,
+        title: group.title,
+        onClick: () => handleChatSelect(group.chat_id)
+      }))
     },
     {
       label: "Previous 30 Days",
-      items: getUniqueChats(chatHistory.month)
+      items: groupChats(chatHistory.month).map(group => ({
+        id: group.chat_id,
+        title: group.title,
+        onClick: () => handleChatSelect(group.chat_id)
+      }))
     }
   ];
 
@@ -245,12 +282,12 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
                       <ul className="space-y-1">
                         {group.items.map((item) => (
                           <li key={item.id}>
-                            <Link 
-                              href={`/dashboard?chat=${item.id}`}
-                              className="flex items-center px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
+                            <button
+                              onClick={item.onClick}
+                              className="w-full text-left flex items-center px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
                             >
                               <span className="truncate">{item.title}</span>
-                            </Link>
+                            </button>
                           </li>
                         ))}
                       </ul>

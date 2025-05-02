@@ -23,10 +23,12 @@ import {
   queryChatMessage, 
   resetCurrentChat,
   createNewChat,
-  saveCurrentChat
+  saveCurrentChat,
+  getChatHistory,
+  ChatHistoryItem
 } from '@/lib/api';
 
-interface Message {
+interface ChatMessage {
   id: string;
   content: string;
   isUser: boolean;
@@ -35,7 +37,7 @@ interface Message {
 }
 
 export default function Dashboard() {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [savedMemoryFull, setSavedMemoryFull] = useState(true);
@@ -43,6 +45,15 @@ export default function Dashboard() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [currentChat, setCurrentChat] = useState<any>(null);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [chatHistory, setChatHistory] = useState<{
+    today: ChatHistoryItem[];
+    week: ChatHistoryItem[];
+    month: ChatHistoryItem[];
+  }>({
+    today: [],
+    week: [],
+    month: []
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -54,95 +65,124 @@ export default function Dashboard() {
   // Protect this route - redirect to login if not authenticated
   useAuthProtection();
 
-  // Handle new chat creation
-  useEffect(() => {
-    const handleNewChat = (event: Event) => {
-      const customEvent = event as CustomEvent;
-      if (customEvent.detail && customEvent.detail.chatData) {
-        setCurrentChat(customEvent.detail.chatData);
-        setMessages([{
-          id: "1",
-          content: "Hey! How can I help you today? 😊",
-          isUser: false,
-          timestamp: new Date(),
-        }]);
-      }
-    };
-
-    window.addEventListener('new-chat-created', handleNewChat);
-    return () => {
-      window.removeEventListener('new-chat-created', handleNewChat);
-    };
-  }, []);
-
-  // Create new chat on initial load if none exists
-  useEffect(() => {
-    const initializeChat = async () => {
-      if (isInitialized) return;
-      
-      try {
-        const existingChat = getCurrentChat();
-        if (!existingChat) {
-          const newChat = await createNewChat();
-          saveCurrentChat(newChat);
-          setCurrentChat(newChat);
-          setMessages([{
-            id: "1",
-            content: "Hey! How can I help you today? 😊",
-            isUser: false,
-            timestamp: new Date(),
-          }]);
-        } else {
-          setCurrentChat(existingChat);
-          setMessages([{
-            id: "1",
-            content: "Hey! How can I help you today? 😊",
-            isUser: false,
-            timestamp: new Date(),
-          }]);
-        }
-        setIsInitialized(true);
-      } catch (error) {
-        console.error("Failed to initialize chat:", error);
-      }
-    };
-
-    initializeChat();
-  }, [isInitialized]);
-
-  // Reset messages to initial state
-  const resetMessages = () => {
-    setMessages([{
-      id: "1",
-      content: "Hey! How can I help you today? 😊",
-      isUser: false,
-      timestamp: new Date(),
-    }]);
+  // Fetch chat history
+  const fetchChatHistory = async () => {
+    try {
+      const [today, week, month] = await Promise.all([
+        getChatHistory('today'),
+        getChatHistory('week'),
+        getChatHistory('month')
+      ]);
+      setChatHistory({ today, week, month });
+    } catch (error) {
+      console.error('Failed to fetch chat history:', error);
+    }
   };
 
-  // Listen for route changes to update the chat
+  // Handle chat selection and new chat creation
   useEffect(() => {
-    const checkChat = () => {
-      const chat = getCurrentChat();
-      
-      if (chat && (!currentChat || chat.chat_id !== currentChat.chat_id)) {
-        resetMessages();
-        setCurrentChat(chat);
-      } else if (!chat && currentChat) {
-        setCurrentChat(null);
-      } else if (chat && !currentChat) {
-        setCurrentChat(chat);
-        resetMessages();
+    const handleChatSelect = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      if (customEvent.detail && customEvent.detail.chatId) {
+        const chatId = customEvent.detail.chatId;
+        
+        // Find the chat in history
+        const allChats = [...chatHistory.today, ...chatHistory.week, ...chatHistory.month];
+        const chatMessages = allChats.filter(item => item.chat_id === chatId);
+        
+        if (chatMessages.length > 0) {
+          // Sort messages by timestamp
+          chatMessages.sort((a, b) => {
+            const dateA = new Date(`${a.date} ${a.time}`);
+            const dateB = new Date(`${b.date} ${b.time}`);
+            return dateA.getTime() - dateB.getTime();
+          });
+
+          // Convert to message format
+          const formattedMessages: ChatMessage[] = chatMessages.flatMap(item => [
+            {
+              id: `${item.chat_id}-${item.date}-${item.time}-user`,
+              content: item.query,
+              isUser: true,
+              timestamp: new Date(`${item.date} ${item.time}`)
+            },
+            {
+              id: `${item.chat_id}-${item.date}-${item.time}-bot`,
+              content: item.answer,
+              isUser: false,
+              timestamp: new Date(`${item.date} ${item.time}`)
+            }
+          ]);
+
+          // Set current chat and messages
+          setCurrentChat({
+            chat_id: chatId,
+            title: chatMessages[0].chat_title
+          });
+          setMessages(formattedMessages);
+          saveCurrentChat({
+            chat_id: chatId,
+            title: chatMessages[0].chat_title,
+            created_at: chatMessages[0].date
+          });
+        }
       }
     };
-    
-    checkChat();
-    window.addEventListener('storage', checkChat);
+
+    const handleNewChat = async (event: Event) => {
+      const customEvent = event as CustomEvent;
+      if (customEvent.detail && customEvent.detail.chatData) {
+        try {
+          // Clear current messages and chat
+          setMessages([]);
+          setCurrentChat(null);
+          resetCurrentChat();
+          
+          // Create new chat
+          const chatData = await createNewChat();
+          setCurrentChat(chatData);
+          saveCurrentChat(chatData);
+        } catch (error) {
+          console.error("Failed to create new chat:", error);
+        }
+      }
+    };
+
+    window.addEventListener('chat-selected', handleChatSelect);
+    window.addEventListener('new-chat-created', handleNewChat);
     
     return () => {
-      window.removeEventListener('storage', checkChat);
+      window.removeEventListener('chat-selected', handleChatSelect);
+      window.removeEventListener('new-chat-created', handleNewChat);
     };
-  }, [currentChat]);
+  }, [chatHistory]);
+
+  // Initial fetch of chat history
+  useEffect(() => {
+    fetchChatHistory();
+  }, []);
+
+  // Create new chat after login
+  useEffect(() => {
+    const initializeNewChat = async () => {
+      if (!isInitialized) {
+        try {
+          setIsInitialized(true);
+          // Clear any existing chat data
+          resetCurrentChat();
+          // Create new chat
+          const chatData = await createNewChat();
+          setCurrentChat(chatData);
+          saveCurrentChat(chatData);
+          setMessages([]);
+        } catch (error) {
+          console.error("Failed to create new chat:", error);
+        }
+      }
+    };
+
+    initializeNewChat();
+  }, [isInitialized]);
 
   // Handle user logout
   const handleLogout = () => {
@@ -205,7 +245,7 @@ export default function Dashboard() {
       return;
     }
 
-    const userMessage: Message = {
+    const userMessage: ChatMessage = {
       id: Date.now().toString(),
       content: inputValue,
       isUser: true,
@@ -238,7 +278,10 @@ export default function Dashboard() {
         timestamp: new Date(),
       }]);
 
-      // Dispatch event to update sidebar chat history
+      // Refresh chat history after new message
+      await fetchChatHistory();
+      
+      // Dispatch event to update sidebar
       window.dispatchEvent(new CustomEvent('chat-updated'));
     } catch (error) {
       setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
@@ -291,7 +334,7 @@ export default function Dashboard() {
         <nav className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700">
           <div className="flex items-center space-x-4">
             <h1 className="text-lg font-semibold text-gray-800 dark:text-white">
-              {currentChat ? currentChat.title : "Contact Lens"}
+              {currentChat ? currentChat.title : "New Chat"}
             </h1>
             <div className="hidden md:flex items-center text-sm text-gray-500 dark:text-gray-400">
               {currentChat && (
