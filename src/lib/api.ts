@@ -78,6 +78,9 @@ export interface ChatHistoryItem {
   chat_title: string;
 }
 
+// Check if we're in the browser environment
+const isBrowser = typeof window !== 'undefined';
+
 // Authentication API functions
 export const loginUser = async (data: LoginRequest): Promise<LoginResponse> => {
   const response = await fetch(API_ENDPOINTS.LOGIN, {
@@ -113,24 +116,34 @@ export const registerUser = async (data: RegisterRequest): Promise<User> => {
   return response.json();
 };
 
-// Local storage helpers
+// Local storage helpers - safe for SSR
 export const saveUserData = (data: LoginResponse) => {
-  localStorage.setItem('token', data.access_token);
-  localStorage.setItem('user', JSON.stringify(data.user));
+  if (isBrowser) {
+    localStorage.setItem('token', data.access_token);
+    localStorage.setItem('user', JSON.stringify(data.user));
+  }
 };
 
 export const getUserData = () => {
-  const user = localStorage.getItem('user');
-  return user ? JSON.parse(user) : null;
+  if (isBrowser) {
+    const user = localStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
+  }
+  return null;
 };
 
 export const getToken = () => {
-  return localStorage.getItem('token');
+  if (isBrowser) {
+    return localStorage.getItem('token');
+  }
+  return null;
 };
 
 export const clearUserData = () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
+  if (isBrowser) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  }
 };
 
 export const isAuthenticated = () => {
@@ -163,16 +176,23 @@ export const createNewChat = async (): Promise<ChatResponse> => {
 
 // Local storage helpers for chat
 export const saveCurrentChat = (chatData: ChatResponse) => {
-  localStorage.setItem('currentChat', JSON.stringify(chatData));
+  if (isBrowser) {
+    localStorage.setItem('currentChat', JSON.stringify(chatData));
+  }
 };
 
 export const getCurrentChat = () => {
-  const chat = localStorage.getItem('currentChat');
-  return chat ? JSON.parse(chat) : null;
+  if (isBrowser) {
+    const chat = localStorage.getItem('currentChat');
+    return chat ? JSON.parse(chat) : null;
+  }
+  return null;
 };
 
 export const resetCurrentChat = () => {
-  localStorage.removeItem('currentChat');
+  if (isBrowser) {
+    localStorage.removeItem('currentChat');
+  }
 };
 
 export const queryChatMessage = async (chatId: string, message: string): Promise<QueryResponse> => {
@@ -226,7 +246,9 @@ export const getChatHistory = async (timePeriod: 'today' | 'week' | 'month'): Pr
 };
 
 export const clearAllData = () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
-  localStorage.removeItem('currentChat');
-}; 
+  if (isBrowser) {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('currentChat');
+  }
+};
