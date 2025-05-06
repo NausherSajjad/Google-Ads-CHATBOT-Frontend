@@ -1,5 +1,5 @@
 // API base URL
-export const BASE_URL = 'http://18.210.6.21:8000/api/v1';
+export const BASE_URL = 'https://api.therightcontact.com/api/v1';
 
 // User related endpoints
 export const API_ENDPOINTS = {
