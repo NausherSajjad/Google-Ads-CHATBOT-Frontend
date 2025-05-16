@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { getStripeProducts, StripeProduct } from '@/lib/api';
+import { getStripeProducts, StripeProduct, createStripePaymentIntent } from '@/lib/api';
 import { useAuthProtection } from '@/lib/auth';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 export default function PlansPage() {
   const [plans, setPlans] = useState<StripeProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [subscribing, setSubscribing] = useState<string | null>(null); // plan name
+  const [subscribeError, setSubscribeError] = useState<string | null>(null);
   const router = useRouter();
 
   // Protect this route
@@ -40,6 +42,23 @@ export default function PlansPage() {
       style: 'currency',
       currency: currency.toUpperCase(),
     }).format(amount / 100); // Convert cents to dollars
+  };
+
+  const handleSubscribe = async (planName: string) => {
+    setSubscribing(planName);
+    setSubscribeError(null);
+    try {
+      const res = await createStripePaymentIntent(planName);
+      if (res.payment_url) {
+        window.open(res.payment_url, '_blank', 'noopener,noreferrer');
+      } else {
+        setSubscribeError('Could not get payment link.');
+      }
+    } catch (err: any) {
+      setSubscribeError(err.message || 'Failed to start payment.');
+    } finally {
+      setSubscribing(null);
+    }
   };
 
   if (loading) {
@@ -102,14 +121,21 @@ export default function PlansPage() {
               </div>
               <div className="px-6 pb-6 flex flex-col">
                 <button
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 shadow-md mt-auto"
-                  onClick={() => {
-                    // TODO: Implement subscription flow
-                    console.log('Subscribe to plan:', plan.id);
-                  }}
+                  className={`w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 shadow-md mt-auto flex items-center justify-center ${subscribing === plan.name ? 'opacity-70 cursor-wait' : ''}`}
+                  onClick={() => handleSubscribe(plan.name)}
+                  disabled={subscribing === plan.name}
                 >
-                  Subscribe Now
+                  {subscribing === plan.name ? (
+                    <>
+                      <Loader2 className="animate-spin h-5 w-5 mr-2" /> Processing...
+                    </>
+                  ) : (
+                    'Subscribe Now'
+                  )}
                 </button>
+                {subscribeError && subscribing === plan.name && (
+                  <div className="text-red-400 text-sm mt-2 text-center">{subscribeError}</div>
+                )}
               </div>
               {plan.is_subscription && (
                 <div className="bg-gray-900/80 dark:bg-gray-900/80 px-6 py-4 border-t border-gray-700 flex flex-col gap-2">

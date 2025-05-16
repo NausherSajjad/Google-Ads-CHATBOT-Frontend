@@ -100,6 +100,16 @@ export interface StripeProductsResponse {
   products: StripeProduct[];
 }
 
+export interface PaymentIntentResponse {
+  status: string;
+  payment_url: string;
+  session_id: string;
+  customer_id: string;
+  plan: string;
+  amount: number;
+  currency: string;
+}
+
 // Check if we're in the browser environment
 const isBrowser = typeof window !== 'undefined';
 
@@ -294,5 +304,25 @@ export const getStripeProducts = async (): Promise<StripeProductsResponse> => {
     throw new Error(errorData.detail || 'Failed to fetch subscription plans');
   }
 
+  return response.json();
+};
+
+export const createStripePaymentIntent = async (plan: string): Promise<PaymentIntentResponse> => {
+  const token = getToken();
+  if (!token) {
+    throw new Error('Authentication required');
+  }
+  const response = await fetch(`${BASE_URL}/stripe/create-payment-intent`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({ plan })
+  });
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Failed to create payment intent');
+  }
   return response.json();
 };
