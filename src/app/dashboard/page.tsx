@@ -382,7 +382,10 @@ export default function Dashboard() {
                   <Settings size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
                   <span className="text-gray-800 dark:text-white">Settings</span>
                 </div>
-                <div className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer">
+                <div 
+                  className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
+                  onClick={() => router.push('/plans')}
+                >
                   <Upload size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
                   <span className="text-gray-800 dark:text-white">Upgrade Plan</span>
                 </div>

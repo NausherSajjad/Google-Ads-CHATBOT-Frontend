@@ -8,6 +8,7 @@ export const API_ENDPOINTS = {
   NEW_CHAT: `${BASE_URL}/users/chat/new`,
   QUERY_CHAT: (chatId: string) => `${BASE_URL}/users/chat/${chatId}/query`,
   CHAT_HISTORY: (timePeriod: string) => `${BASE_URL}/users/chat/history?time_period=${timePeriod}`,
+  STRIPE_PRODUCTS: `${BASE_URL}/stripe/products`,
 };
 
 // Types
@@ -76,6 +77,27 @@ export interface ChatHistoryItem {
   time: string;
   chat_id: string;
   chat_title: string;
+}
+
+export interface StripeProduct {
+  id: string;
+  name: string;
+  description: string;
+  price_id: string;
+  amount: number;
+  currency: string;
+  is_subscription: {
+    interval: string;
+    interval_count: number;
+    meter: null;
+    trial_period_days: null;
+    usage_type: string;
+  } | null;
+}
+
+export interface StripeProductsResponse {
+  status: string;
+  products: StripeProduct[];
 }
 
 // Check if we're in the browser environment
@@ -251,4 +273,26 @@ export const clearAllData = () => {
     localStorage.removeItem('user');
     localStorage.removeItem('currentChat');
   }
+};
+
+export const getStripeProducts = async (): Promise<StripeProductsResponse> => {
+  const token = getToken();
+  
+  if (!token) {
+    throw new Error('Authentication required');
+  }
+  
+  const response = await fetch(API_ENDPOINTS.STRIPE_PRODUCTS, {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${token}`
+    }
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || 'Failed to fetch subscription plans');
+  }
+
+  return response.json();
 };

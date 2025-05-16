@@ -304,32 +304,33 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
         </div>
 
         {/* Upgrade plan section */}
-        {isOpen && (
-          <div className="p-4 mt-auto border-t border-gray-200 dark:border-gray-700">
-            <div className="flex items-center space-x-2">
-              <div className="p-2 bg-gradient-to-r from-purple-600 to-blue-500 rounded-lg">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-5 w-5 text-white"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  />
-                </svg>
-              </div>
-              <div>
-                <h4 className="font-medium text-gray-900 dark:text-white">Upgrade plan</h4>
-                <p className="text-xs text-gray-500 dark:text-gray-400">More access to the best models</p>
-              </div>
+        <div className="p-4 mt-auto border-t border-gray-200 dark:border-gray-700">
+          <button
+            onClick={() => router.push('/plans')}
+            className="w-full flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg transition-colors duration-200"
+          >
+            <div className="p-2 bg-gradient-to-r from-purple-600 to-blue-500 rounded-lg">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 text-white"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
+              </svg>
             </div>
-          </div>
-        )}
+            <div>
+              <h4 className="font-medium text-gray-900 dark:text-white">Upgrade plan</h4>
+              <p className="text-xs text-gray-500 dark:text-gray-400">More access to the best models</p>
+            </div>
+          </button>
+        </div>
       </aside>
     </>
   );
