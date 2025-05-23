@@ -11,9 +11,12 @@ export function useAuthProtection(redirectPath = '/login') {
   useEffect(() => {
     // Check if running in browser environment
     if (typeof window !== 'undefined') {
-      if (!isAuthenticated()) {
-        router.push(redirectPath);
-      }
+      const checkAuth = async () => {
+        if (!isAuthenticated()) {
+          router.replace(redirectPath);
+        }
+      };
+      checkAuth();
     }
   }, [router, redirectPath]);
 
@@ -27,9 +30,12 @@ export function useRedirectIfAuthenticated(redirectPath = '/dashboard') {
   useEffect(() => {
     // Check if running in browser environment
     if (typeof window !== 'undefined') {
-      if (isAuthenticated()) {
-        router.push(redirectPath);
-      }
+      const checkAuth = async () => {
+        if (isAuthenticated()) {
+          router.replace(redirectPath);
+        }
+      };
+      checkAuth();
     }
   }, [router, redirectPath]);
 

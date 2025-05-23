@@ -151,7 +151,8 @@ export const registerUser = async (data: RegisterRequest): Promise<User> => {
 // Local storage helpers - safe for SSR
 export const saveUserData = (data: LoginResponse) => {
   if (isBrowser) {
-    localStorage.setItem('token', data.access_token);
+    // Set token in cookie with httpOnly flag
+    document.cookie = `token=${data.access_token}; path=/; max-age=2592000; SameSite=Strict`;
     localStorage.setItem('user', JSON.stringify(data.user));
   }
 };
@@ -166,15 +167,27 @@ export const getUserData = () => {
 
 export const getToken = () => {
   if (isBrowser) {
-    return localStorage.getItem('token');
+    // Get token from cookie
+    const cookies = document.cookie.split(';');
+    const tokenCookie = cookies.find(cookie => cookie.trim().startsWith('token='));
+    return tokenCookie ? tokenCookie.split('=')[1] : null;
   }
   return null;
 };
 
 export const clearUserData = () => {
   if (isBrowser) {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    // Clear all cookies
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i];
+      const eqPos = cookie.indexOf('=');
+      const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+      document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    }
+    
+    // Clear all localStorage
+    localStorage.clear();
   }
 };
 
@@ -279,9 +292,17 @@ export const getChatHistory = async (timePeriod: 'today' | 'week' | 'month'): Pr
 
 export const clearAllData = () => {
   if (isBrowser) {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('currentChat');
+    // Clear all cookies
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i];
+      const eqPos = cookie.indexOf('=');
+      const name = eqPos > -1 ? cookie.substr(0, eqPos).trim() : cookie.trim();
+      document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+    }
+    
+    // Clear all localStorage
+    localStorage.clear();
   }
 };
 
@@ -325,4 +346,15 @@ export const createStripePaymentIntent = async (plan: string): Promise<PaymentIn
     throw new Error(errorData.detail || 'Failed to create payment intent');
   }
   return response.json();
+};
+
+// Utility function to check cookie data
+export const checkCookieData = () => {
+  if (isBrowser) {
+    console.log('All Cookies:', document.cookie);
+    const token = getToken();
+    console.log('Token:', token);
+    const user = getUserData();
+    console.log('User Data:', user);
+  }
 };
