@@ -13,7 +13,8 @@ import {
   Settings, 
   Wrench, 
   Upload, 
-  LogOut 
+  LogOut,
+  Menu
 } from "lucide-react";
 import { useAuthProtection } from '@/lib/auth';
 import { 
@@ -61,6 +62,8 @@ export default function Dashboard() {
   const [isAtBottom, setIsAtBottom] = useState(true);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
   // Protect this route - redirect to login if not authenticated
   useAuthProtection();
@@ -329,15 +332,36 @@ export default function Dashboard() {
     setShowMoreMenu(false);
   };
 
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+      if (window.innerWidth >= 768) setSidebarOpen(true);
+      else setSidebarOpen(false);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
   return (
     <div className="flex h-screen overflow-hidden bg-white dark:bg-black">
-      <Sidebar />
+      <Sidebar isOpen={isMobile ? sidebarOpen : true} onClose={() => setSidebarOpen(false)} />
 
       <main className="flex flex-col flex-1 overflow-hidden">
         {/* Navbar */}
-        <nav className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700">
+        <nav className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-black">
           <div className="flex items-center space-x-4">
-            <h1 className="text-lg font-semibold text-gray-800 dark:text-white">
+            {/* Hamburger for mobile */}
+            {isMobile && (
+              <button
+                className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 mr-2"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open sidebar"
+              >
+                <Menu size={22} className="text-gray-500 dark:text-gray-400" />
+              </button>
+            )}
+            <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[200px] md:max-w-none">
               {currentChat ? currentChat.title : "New Chat"}
             </h1>
             <div className="hidden md:flex items-center text-sm text-gray-500 dark:text-gray-400">
@@ -408,9 +432,9 @@ export default function Dashboard() {
         >
           {/* Display messages */}
           {messages.map((message) => (
-            <div key={message.id} className="flex mb-6 w-full">
+            <div key={message.id} className="flex mb-4 w-full">
               <div
-                className={`max-w-[90%] px-4 py-2 rounded-lg ${
+                className={`max-w-[85%] md:max-w-[90%] px-3 py-2 rounded-lg ${
                   message.isUser
                     ? "bg-blue-500 text-white ml-auto"
                     : "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-white"
@@ -426,7 +450,7 @@ export default function Dashboard() {
           {!isAtBottom && (
             <button
               onClick={scrollToBottom}
-              className="fixed bottom-24 right-6 p-2 bg-white dark:bg-gray-800 rounded-full shadow-lg border border-gray-200 dark:border-gray-700"
+              className="fixed bottom-20 md:bottom-24 right-4 md:right-6 p-2 bg-white dark:bg-gray-800 rounded-full shadow-lg border border-gray-200 dark:border-gray-700 z-10"
             >
               <ArrowDown
                 size={20}
@@ -437,7 +461,7 @@ export default function Dashboard() {
         </div>
 
         {/* Input Area */}
-        <div className="border-t border-gray-200 dark:border-gray-700 p-4">
+        <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-black p-4">
           <form
             onSubmit={handleSendMessage}
             className="relative max-w-3xl mx-auto"
@@ -449,22 +473,22 @@ export default function Dashboard() {
                 onChange={handleInput}
                 onKeyDown={handleKeyDown}
                 placeholder={currentChat ? "Type your message..." : "Click 'Contact Lens' in the sidebar to start a chat"}
-                className="w-full py-3 pl-4 pr-12 bg-gray-100 dark:bg-gray-700 rounded-lg resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-white"
+                className="w-full py-2 pl-3 pr-10 bg-gray-100 dark:bg-gray-700 rounded-lg resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-white text-sm md:text-base"
                 rows={1}
-                style={{ minHeight: "56px" }}
+                style={{ minHeight: "44px", maxHeight: "120px" }}
                 disabled={!currentChat || isProcessing}
               />
               <div className="absolute right-2 flex gap-2">
                 <button
                   type="submit"
                   disabled={!inputValue.trim() || !currentChat || isProcessing}
-                  className={`p-2 rounded-md ${
+                  className={`p-1.5 rounded-md ${
                     inputValue.trim() && currentChat && !isProcessing
                       ? "text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-700"
                       : "text-gray-400 cursor-not-allowed"
                   }`}
                 >
-                  <Send size={20} />
+                  <Send size={18} />
                 </button>
               </div>
             </div>

@@ -10,6 +10,7 @@ interface NavItem {
   path?: string;
   icon?: LucideIcon;
   count?: number;
+  onClick?: () => void;
 }
 
 interface NavGroup {
@@ -25,10 +26,11 @@ interface ChatGroup {
 
 interface SidebarProps {
   className?: string;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
-  const [isOpen, setIsOpen] = useState(true);
+const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClose }) => {
   const [isMobile, setIsMobile] = useState(false);
   const [isCreatingChat, setIsCreatingChat] = useState(false);
   const [chatHistory, setChatHistory] = useState<{
@@ -47,13 +49,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 768);
-      if (window.innerWidth < 768) {
-        setIsOpen(false);
-      } else {
-        setIsOpen(true);
-      }
     };
-
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
@@ -90,10 +86,6 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
     };
   }, []);
 
-  const toggleSidebar = () => {
-    setIsOpen(!isOpen);
-  };
-
   const handleNewChat = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     
@@ -116,19 +108,8 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
     }
   };
 
-  // Mobile sidebar toggle button
-  const MobileToggle = () => (
-    <button 
-      onClick={toggleSidebar}
-      className="fixed bottom-4 left-4 z-50 p-3 bg-white dark:bg-gray-800 rounded-full shadow-lg md:hidden"
-      aria-label={isOpen ? "Close sidebar" : "Open sidebar"}
-    >
-      {isOpen ? <X size={20} /> : <Menu size={20} />}
-    </button>
-  );
-
   if (!isOpen && isMobile) {
-    return <MobileToggle />;
+    return null;
   }
 
   // Helper function to group chats by chat_id and sort by timestamp
@@ -199,140 +180,153 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "" }) => {
   ];
 
   return (
-    <>
-      {isMobile && <MobileToggle />}
-      <aside 
-        className={`flex flex-col bg-gray-50 dark:bg-black h-full transition-all duration-300 ${
-          isOpen ? "w-64" : "w-0 md:w-16"
-        } ${className} border-r border-gray-200 dark:border-gray-700`}
-      >
-        <div className="flex items-center justify-between p-4">
-          {isOpen && (
-            <span className="text-lg font-semibold dark:text-white">Contact Lens</span>
-          )}
+    <aside 
+      className={`fixed md:static inset-y-0 left-0 z-40 flex flex-col bg-gray-50 dark:bg-black h-full transition-all duration-300 ${
+        isOpen ? "w-64" : "w-0 md:w-16"
+      } ${className} border-r border-gray-200 dark:border-gray-700`}
+      style={{ transitionProperty: 'width', overflow: isOpen ? 'visible' : 'hidden' }}
+    >
+      <div className="flex items-center justify-between p-4">
+        {isOpen && (
+          <span className="text-lg font-semibold dark:text-white">Contact Lens</span>
+        )}
+        {/* Only show close button on mobile */}
+        {isMobile && onClose && (
           <button 
-            onClick={toggleSidebar}
-            className={`p-1 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${!isOpen && "mx-auto"}`}
+            onClick={onClose}
+            className="p-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700"
+            aria-label="Close sidebar"
+          >
+            <X size={18} className="text-gray-500 dark:text-gray-400" />
+          </button>
+        )}
+        {/* Hamburger stays for desktop, but is hidden on mobile */}
+        {!isMobile && (
+          <button 
+            onClick={onClose}
+            className={`p-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${!isOpen && "mx-auto"}`}
             aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
           >
-            <Menu size={20} className="text-gray-500 dark:text-gray-400" />
+            <Menu size={18} className="text-gray-500 dark:text-gray-400" />
           </button>
-        </div>
+        )}
+      </div>
 
-        <div className="flex-1 overflow-y-auto">
-          {/* Featured Items */}
-          <nav className="px-2 py-4">
-            {isOpen ? (
-              <ul className="space-y-1">
-                {featuredNavItems.map((item) => (
-                  <li key={item.id}>
-                    <a 
-                      href={item.path || `#${item.id}`}
-                      onClick={item.id === "contact-lens" ? handleNewChat : undefined}
-                      className={`flex items-center justify-between px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
-                    >
-                      <span>{item.title}</span>
-                      {item.count !== undefined && (
-                        <span className="px-2 py-1 text-xs bg-gray-200 dark:bg-gray-700 rounded-md">
-                          {item.count}
-                        </span>
-                      )}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <ul className="space-y-2">
-                {featuredNavItems.map((item) => (
-                  <li key={item.id} className="flex justify-center">
-                    <a 
-                      href={item.path || `#${item.id}`}
-                      onClick={item.id === "contact-lens" ? handleNewChat : undefined}
-                      className={`p-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
-                      title={item.title}
-                    >
-                      {item.icon ? (
-                        <item.icon size={20} className="text-gray-500 dark:text-gray-400" />
-                      ) : (
-                        <span className="w-6 h-6 flex items-center justify-center text-sm">
-                          {item.title.charAt(0)}
-                        </span>
-                      )}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </nav>
-
-          {/* Recent Conversation Groups */}
-          {isOpen && (
-            <div className="px-2 pb-4">
-              {isLoading ? (
-                <div className="text-center py-4 text-gray-500 dark:text-gray-400">
-                  Loading chat history...
-                </div>
-              ) : (
-                recentNavItems.map((group, groupIndex) => (
-                  <div key={groupIndex} className="mb-4">
-                    <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 px-3 py-2">
-                      {group.label}
-                    </h3>
-                    {group.items.length > 0 ? (
-                      <ul className="space-y-1">
-                        {group.items.map((item) => (
-                          <li key={item.id}>
-                            <button
-                              onClick={item.onClick}
-                              className="w-full text-left flex items-center px-4 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200"
-                            >
-                              <span className="truncate">{item.title}</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <div className="px-4 py-2 text-sm text-gray-500 dark:text-gray-400">
-                        No chats found
-                      </div>
+      <div className="flex-1 overflow-y-auto">
+        {/* Featured Items */}
+        <nav className="px-2 py-3">
+          {isOpen ? (
+            <ul className="space-y-1">
+              {featuredNavItems.map((item) => (
+                <li key={item.id}>
+                  <a 
+                    href={item.path || `#${item.id}`}
+                    onClick={item.id === "contact-lens" ? handleNewChat : undefined}
+                    className={`flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
+                  >
+                    <span className="text-sm">{item.title}</span>
+                    {item.count !== undefined && (
+                      <span className="px-2 py-0.5 text-xs bg-gray-200 dark:bg-gray-700 rounded-md">
+                        {item.count}
+                      </span>
                     )}
-                  </div>
-                ))
-              )}
-            </div>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="space-y-2">
+              {featuredNavItems.map((item) => (
+                <li key={item.id} className="flex justify-center">
+                  <a 
+                    href={item.path || `#${item.id}`}
+                    onClick={item.id === "contact-lens" ? handleNewChat : undefined}
+                    className={`p-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
+                    title={item.title}
+                  >
+                    {item.icon ? (
+                      <item.icon size={18} className="text-gray-500 dark:text-gray-400" />
+                    ) : (
+                      <span className="w-5 h-5 flex items-center justify-center text-sm">
+                        {item.title.charAt(0)}
+                      </span>
+                    )}
+                  </a>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </nav>
 
-        {/* Upgrade plan section */}
-        <div className="p-4 mt-auto border-t border-gray-200 dark:border-gray-700">
-          <button
-            onClick={() => router.push('/plans')}
-            className="w-full flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg transition-colors duration-200"
-          >
-            <div className="p-2 bg-gradient-to-r from-purple-600 to-blue-500 rounded-lg">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 text-white"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M13 10V3L4 14h7v7l9-11h-7z"
-                />
-              </svg>
-            </div>
+        {/* Recent Conversation Groups */}
+        {isOpen && (
+          <div className="px-2 pb-4">
+            {isLoading ? (
+              <div className="text-center py-4 text-sm text-gray-500 dark:text-gray-400">
+                Loading chat history...
+              </div>
+            ) : (
+              recentNavItems.map((group, groupIndex) => (
+                <div key={groupIndex} className="mb-3">
+                  <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 px-3 py-1.5">
+                    {group.label}
+                  </h3>
+                  {group.items.length > 0 ? (
+                    <ul className="space-y-0.5">
+                      {group.items.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            onClick={item.onClick}
+                            className="w-full text-left flex items-center px-3 py-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm"
+                          >
+                            <span className="truncate">{item.title}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="px-3 py-1.5 text-sm text-gray-500 dark:text-gray-400">
+                      No chats found
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Upgrade plan section */}
+      <div className="p-3 mt-auto border-t border-gray-200 dark:border-gray-700">
+        <button
+          onClick={() => router.push('/plans')}
+          className="w-full flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg transition-colors duration-200"
+        >
+          <div className="p-1.5 bg-gradient-to-r from-purple-600 to-blue-500 rounded-lg">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-4 w-4 text-white"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M13 10V3L4 14h7v7l9-11h-7z"
+              />
+            </svg>
+          </div>
+          {isOpen && (
             <div>
-              <h4 className="font-medium text-gray-900 dark:text-white">Upgrade plan</h4>
+              <h4 className="font-medium text-sm text-gray-900 dark:text-white">Upgrade plan</h4>
               <p className="text-xs text-gray-500 dark:text-gray-400">More access to the best models</p>
             </div>
-          </button>
-        </div>
-      </aside>
-    </>
+          )}
+        </button>
+      </div>
+    </aside>
   );
 };
 
