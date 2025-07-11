@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, List, X, LucideIcon } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createNewChat, saveCurrentChat, resetCurrentChat, getChatHistory, ChatHistoryItem } from '@/lib/api';
 
@@ -174,23 +173,23 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
   ];
 
   const featuredNavItems: NavItem[] = [
-    { id: "contact-lens", title: "Contact Lens" },
+    { id: "contact-lens", title: "New Chat" },
     { id: "explore", title: "Explore Contact Lens" },
     { id: "library", title: "Library", count: 1 },
   ];
 
   return (
     <aside 
-      className={`fixed md:static inset-y-0 left-0 z-40 flex flex-col bg-gray-50 dark:bg-black h-full transition-all duration-300 ${
+      className={`fixed md:static inset-y-0 left-0 z-40 flex flex-col bg-white dark:bg-[#111111] h-full transition-all duration-300 ${
         isOpen ? "w-64" : "w-0 md:w-16"
-      } ${className} border-r border-gray-200 dark:border-gray-700`}
+      } ${className} border-r border-gray-200 dark:border-[#2e2e2e]`}
       style={{ transitionProperty: 'width', overflow: isOpen ? 'visible' : 'hidden' }}
     >
       <div className="flex items-center justify-between p-4">
         {isOpen && (
-          <span className="text-lg font-semibold dark:text-white">Contact Lens</span>
+          <span className="text-lg font-semibold text-gray-900 dark:text-white">Contact Lens</span>
         )}
-        {/* Only show close button on mobile */}
+        {/* Only show close button on mobile   */}
         {isMobile && onClose && (
           <button 
             onClick={onClose}
@@ -201,7 +200,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
           </button>
         )}
         {/* Hamburger stays for desktop, but is hidden on mobile */}
-        {!isMobile && (
+        {/* {!isMobile && (
           <button 
             onClick={onClose}
             className={`p-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${!isOpen && "mx-auto"}`}
@@ -209,7 +208,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
           >
             <Menu size={18} className="text-gray-500 dark:text-gray-400" />
           </button>
-        )}
+        )} */}
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -222,7 +221,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
                   <a 
                     href={item.path || `#${item.id}`}
                     onClick={item.id === "contact-lens" ? handleNewChat : undefined}
-                    className={`flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
+                    className={`flex items-center justify-between px-3 py-2 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-200 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
                   >
                     <span className="text-sm">{item.title}</span>
                     {item.count !== undefined && (
@@ -234,28 +233,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
                 </li>
               ))}
             </ul>
-          ) : (
-            <ul className="space-y-2">
-              {featuredNavItems.map((item) => (
-                <li key={item.id} className="flex justify-center">
-                  <a 
-                    href={item.path || `#${item.id}`}
-                    onClick={item.id === "contact-lens" ? handleNewChat : undefined}
-                    className={`p-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${isCreatingChat && item.id === "contact-lens" ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
-                    title={item.title}
-                  >
-                    {item.icon ? (
-                      <item.icon size={18} className="text-gray-500 dark:text-gray-400" />
-                    ) : (
-                      <span className="w-5 h-5 flex items-center justify-center text-sm">
-                        {item.title.charAt(0)}
-                      </span>
-                    )}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
+          ) : null}
         </nav>
 
         {/* Recent Conversation Groups */}
@@ -297,7 +275,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
       </div>
 
       {/* Upgrade plan section */}
-      <div className="p-3 mt-auto border-t border-gray-200 dark:border-gray-700">
+      <div className="p-3 mt-auto border-t border-gray-200 dark:border-[#2e2e2e]">
         <button
           onClick={() => router.push('/plans')}
           className="w-full flex items-center space-x-2 hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg transition-colors duration-200"

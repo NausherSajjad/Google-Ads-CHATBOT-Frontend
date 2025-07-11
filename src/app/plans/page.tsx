@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { getStripeProducts, StripeProduct, createStripePaymentIntent } from '@/lib/api';
-import { useAuthProtection } from '@/lib/auth';
+import { useAuthProtection } from '../../lib/auth';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
@@ -76,17 +76,17 @@ export default function PlansPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A]">
+    <div className="min-h-screen bg-white dark:bg-[#262626]">
       {/* Header */}
-      <header className="fixed top-0 left-0 w-full z-10 bg-[#0A0A0A]/95 shadow-lg border-b border-[#1A1A1A]">
+      <header className="fixed top-0 left-0 w-full z-10 bg-white/95 dark:bg-[#2e2e2e] shadow-lg border-b border-gray-200 dark:border-[#2e2e2e]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center">
           <button
             onClick={() => router.back()}
-            className="mr-4 p-2 rounded-full hover:bg-[#1A1A1A] focus:bg-[#1A1A1A] transition-colors"
+            className="mr-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-gray-100 dark:focus:bg-gray-800 transition-colors"
           >
-            <ArrowLeft className="h-6 w-6 text-[#3B82F6]" />
+            <ArrowLeft className="h-6 w-6 text-blue-600 dark:text-black" />
           </button>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Subscription Plans</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Subscription Plans</h1>
         </div>
       </header>
 
@@ -99,27 +99,27 @@ export default function PlansPage() {
           {plans.map((plan) => (
             <div
               key={plan.id}
-              className="flex flex-col justify-between h-full bg-[#1A1A1A] rounded-xl shadow-xl overflow-hidden border border-[#2A2A2A] hover:border-[#3B82F6] transition-all duration-300 group"
+              className="flex flex-col justify-between h-full bg-gray-100 dark:bg-[#111111] rounded-xl shadow-xl overflow-hidden border border-gray-200 dark:border-[#2e2e2e] hover:border-blue-600 dark:hover:border-[#111111] transition-all duration-300 group"
               style={{ minHeight: 420 }}
             >
               <div className="flex-1 flex flex-col p-6 pb-0">
-                <h2 className="text-2xl font-bold text-white mb-2 group-hover:text-[#3B82F6] transition-colors">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                   {plan.name}
                 </h2>
-                <div className="text-3xl font-extrabold text-[#3B82F6] mb-2 flex items-end">
+                <div className="text-3xl font-extrabold text-blue-600 dark:text-blue-400 mb-2 flex items-end">
                   {formatPrice(plan.amount, plan.currency)}
-                  <span className="text-base font-normal text-gray-400 ml-1 mb-1">
+                  <span className="text-base font-normal text-gray-500 dark:text-gray-400 ml-1 mb-1">
                     /{plan.is_subscription?.interval}
                   </span>
                 </div>
-                <p className="text-gray-300 mb-6 min-h-[48px]">
+                <p className="text-gray-700 dark:text-gray-300 mb-6 min-h-[48px]">
                   {plan.description}
                 </p>
                 <div className="flex-1" />
               </div>
               <div className="px-6 pb-6 flex flex-col">
                 <button
-                  className={`w-full bg-[#3B82F6] hover:bg-[#2563EB] text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 shadow-md mt-auto flex items-center justify-center ${subscribing === plan.name ? 'opacity-70 cursor-wait' : ''}`}
+                  className={`w-full bg-blue-600 dark:bg-[#2e2e2e] hover:bg-blue-700 dark:hover:bg-[#2e2e2e]/30 text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 shadow-md mt-auto flex items-center justify-center ${subscribing === plan.name ? 'opacity-70 cursor-wait' : ''}`}
                   onClick={() => handleSubscribe(plan.name)}
                   disabled={subscribing === plan.name}
                 >
@@ -132,21 +132,21 @@ export default function PlansPage() {
                   )}
                 </button>
                 {subscribeError && subscribing === plan.name && (
-                  <div className="text-red-400 text-sm mt-2 text-center">{subscribeError}</div>
+                  <div className="text-red-500 dark:text-red-400 text-sm mt-2 text-center">{subscribeError}</div>
                 )}
               </div>
               {plan.is_subscription && (
-                <div className="bg-[#0A0A0A]/80 px-6 py-4 border-t border-[#2A2A2A] flex flex-col gap-2">
-                  <div className="flex items-center justify-between text-sm text-gray-400">
+                <div className="bg-gray-50 dark:bg-[#111111] px-6 py-4 border-t border-gray-200 dark:border-[#2e2e2e] flex flex-col gap-2">
+                  <div className="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
                     <span>Billing Cycle</span>
-                    <span className="font-medium text-white">
+                    <span className="font-medium text-gray-900 dark:text-white">
                       {plan.is_subscription.interval_count} {plan.is_subscription.interval}
                       {plan.is_subscription.interval_count > 1 ? 's' : ''}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-sm text-gray-400">
+                  <div className="flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
                     <span>Usage Type</span>
-                    <span className="font-medium text-white capitalize">
+                    <span className="font-medium text-gray-900 dark:text-white capitalize">
                       {plan.is_subscription.usage_type}
                     </span>
                   </div>

@@ -64,6 +64,25 @@ export default function Dashboard() {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  
+  const [isDesktop, setIsDesktop] = useState(false);
+  useEffect(() => {
+    const checkDesktop = () => setIsDesktop(window.innerWidth >= 768);
+    checkDesktop();
+    window.addEventListener('resize', checkDesktop);
+    return () => window.removeEventListener('resize', checkDesktop);
+  }, []);
+//   const inputBarStyle: React.CSSProperties = isDesktop
+//     ? { top: '35%', bottom: 'auto', marginBottom: '0' }
+//     : { top: 'auto', bottom: '0', marginBottom: '2vh' };
+
+const inputBarStyle: React.CSSProperties = isDesktop
+  ? (messages.length > 0 
+      ? { top: 'auto', bottom: '0', marginBottom: '2vh' }  // Bottom when chat has messages
+      : { top: '35%', bottom: 'auto', marginBottom: '0' }   // Center when no messages
+    )
+  : { top: 'auto', bottom: '0', marginBottom: '2vh' };
 
   // Protect this route - redirect to login if not authenticated
   useAuthProtection();
@@ -219,6 +238,17 @@ export default function Dashboard() {
     return () => container.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Add scroll listener for navbar border
+  useEffect(() => {
+    const chatDiv = chatContainerRef.current;
+    if (!chatDiv) return;
+    const handleScroll = () => {
+      setIsScrolled(chatDiv.scrollTop > 0);
+    };
+    chatDiv.addEventListener('scroll', handleScroll);
+    return () => chatDiv.removeEventListener('scroll', handleScroll);
+  }, []);
+
   // Close more menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -344,14 +374,17 @@ export default function Dashboard() {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white dark:bg-black">
+    <div className="flex h-screen overflow-hidden bg-white dark:bg-[#262626]"> 
+    
       <Sidebar isOpen={isMobile ? sidebarOpen : true} onClose={() => setSidebarOpen(false)} />
 
       <main className="flex flex-col flex-1 overflow-hidden">
-        {/* Navbar */}
-        <nav className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-black">
-          <div className="flex items-center space-x-4">
-            {/* Hamburger for mobile */}
+        {/* Navbar*/}
+        <nav className={`relative flex items-center justify-between px-4 py-2 bg-white dark:bg-[#262626] min-h-[56px] transition-all duration-200 ${
+          isScrolled ? 'border-b border-gray-200 dark:border-[#2e2e2e]' : ''
+        }`}>
+          {/* Left: Hamburger for mobile */}
+          <div className="flex items-center min-w-[48px]">
             {isMobile && (
               <button
                 className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 mr-2"
@@ -361,26 +394,29 @@ export default function Dashboard() {
                 <Menu size={22} className="text-gray-500 dark:text-gray-400" />
               </button>
             )}
-            <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[200px] md:max-w-none">
-              {currentChat ? currentChat.title : "New Chat"}
-            </h1>
-            <div className="hidden md:flex items-center text-sm text-gray-500 dark:text-gray-400">
-              {currentChat && (
-                <span className="text-xs text-gray-500 dark:text-gray-400">
-                  {new Date(currentChat.created_at).toLocaleDateString()}
-                </span>
-              )}
-            </div>
           </div>
 
-          <div className="flex items-center space-x-2 relative">
+          {/* Center: Chat Title */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
+            <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[90vw] text-center pointer-events-auto">
+              {currentChat ? currentChat.title : "New Chat"}
+            </h1>
+            {currentChat && (
+              <span className="hidden md:block text-xs text-gray-500 dark:text-gray-400 mt-0.5 pointer-events-auto">
+                {new Date(currentChat.created_at).toLocaleDateString()}
+              </span>
+            )}
+          </div>
+
+          {/* Right: More menu */}
+          <div className="flex items-center min-w-[40px] justify-end space-x-2 relative">
             <button 
               ref={moreButtonRef}
               onClick={toggleMoreMenu}
-              className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-[#2e2e2e]"
             >
               <MoreHorizontal
-                size={20}
+                size={18}
                 className="text-gray-500 dark:text-gray-400"
               />
             </button>
@@ -389,8 +425,8 @@ export default function Dashboard() {
             {showMoreMenu && (
               <div 
                 ref={moreMenuRef}
-                className="absolute right-0 top-10 bg-white dark:bg-gray-800 shadow-lg rounded-lg py-2 w-64 z-10 border border-gray-200 dark:border-gray-700"
-              >
+                className="absolute right-0 top-6 bg-white dark:bg-[#2e2e2e] shadow-lg rounded-lg py-2 w-64 h-23 z-10 border border-gray-200 dark:border-[#262626]"
+               >
                 <div className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer">
                   <Search size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
                   <span className="text-gray-800 dark:text-white">Explore Contact Lens</span>
@@ -428,22 +464,38 @@ export default function Dashboard() {
         {/* Chat Container */}
         <div
           ref={chatContainerRef}
-          className="flex-1 overflow-y-auto p-4 scroll-smooth w-full"
+          className="flex-1 overflow-y-auto p-4 scroll-smooth w-full pb-40"
         >
           {/* Display messages */}
-          {messages.map((message) => (
+           <div className="max-w-3xl mx-auto w-full">
+          {/* {messages.map((message) => (
             <div key={message.id} className="flex mb-4 w-full">
               <div
                 className={`max-w-[85%] md:max-w-[90%] px-3 py-2 rounded-lg ${
                   message.isUser
                     ? "bg-blue-500 text-white ml-auto"
-                    : "bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-white"
+                    : "bg-gray-100 dark:bg-[#2e2e2e] text-gray-800 dark:text-white"
                 } ${message.isLoading ? "animate-pulse" : ""}`}
               >
                 {message.content}
               </div>
             </div>
-          ))}
+          ))} */}
+
+          {messages.map((message) => (
+  <div key={message.id} className="flex mb-4 w-full">
+    <div
+      className={`max-w-[85%] md:max-w-[90%] px-3 py-2 rounded-lg ${
+        message.isUser
+          ? "bg-gray-100 dark:bg-[#2e2e2e] text-gray-800 dark:text-white ml-auto"
+          : "text-gray-800 dark:text-white"
+      } ${message.isLoading ? "animate-pulse" : ""}`}
+    >
+      {message.content}
+    </div>
+  </div>
+))}
+          </div>
           <div ref={messagesEndRef} />
 
           {/* Scroll to bottom button */}
@@ -461,11 +513,29 @@ export default function Dashboard() {
         </div>
 
         {/* Input Area */}
-        <div className="border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-black p-4">
+        {/* <div
+          className="pointer-events-none w-full flex justify-center items-end min-h-[100px] md:min-h-[120px] absolute left-0 right-0 z-20"
+          style={inputBarStyle}
+        >
           <form
             onSubmit={handleSendMessage}
-            className="relative max-w-3xl mx-auto"
-          >
+            className="w-full max-w-3xl mx-auto pointer-events-auto px-8"
+          > */}
+
+       {/* Input Area */}
+<div
+  className="pointer-events-none w-full flex justify-center items-end min-h-[100px] md:min-h-[120px] absolute left-0 right-0 z-20"
+  style={inputBarStyle}
+>
+  <div className="w-full flex justify-center">
+    <form
+      onSubmit={handleSendMessage}
+      className="w-full max-w-3xl pointer-events-auto"
+      style={{ 
+        marginLeft: isMobile ? '1rem' : '16rem',  // Sidebar width ke liye adjust
+        marginRight: '1rem'
+      }}
+    >
             <div className="relative flex items-center">
               <textarea
                 ref={inputRef}
@@ -473,9 +543,9 @@ export default function Dashboard() {
                 onChange={handleInput}
                 onKeyDown={handleKeyDown}
                 placeholder={currentChat ? "Type your message..." : "Click 'Contact Lens' in the sidebar to start a chat"}
-                className="w-full py-2 pl-3 pr-10 bg-gray-100 dark:bg-gray-700 rounded-lg resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-white text-sm md:text-base"
+                className="w-full py-4 pl-5 pr-14 bg-gray-100 dark:bg-[#40414f] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-white text-base md:text-lg transition-all duration-200"
                 rows={1}
-                style={{ minHeight: "44px", maxHeight: "120px" }}
+                style={{ minHeight: "56px", maxHeight: "140px" }}
                 disabled={!currentChat || isProcessing}
               />
               <div className="absolute right-2 flex gap-2">
@@ -485,14 +555,15 @@ export default function Dashboard() {
                   className={`p-1.5 rounded-md ${
                     inputValue.trim() && currentChat && !isProcessing
                       ? "text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-700"
-                      : "text-gray-400 cursor-not-allowed"
+                      : "text-gray-400 "
                   }`}
                 >
-                  <Send size={18} />
+                  <Send size={20} />
                 </button>
               </div>
             </div>
           </form>
+        </div>
         </div>
       </main>
 
