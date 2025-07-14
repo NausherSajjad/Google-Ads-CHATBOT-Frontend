@@ -198,14 +198,20 @@ export const isAuthenticated = () => {
   return !!getToken();
 };
 
+function handle401() {
+  if (typeof window !== 'undefined') {
+    clearUserData();
+    window.location.href = '/login';
+  }
+}
+
 // Chat API functions
 export const createNewChat = async (): Promise<ChatResponse> => {
   const token = getToken();
-  
   if (!token) {
+    handle401();
     throw new Error('Authentication required');
   }
-  
   const response = await fetch(API_ENDPOINTS.NEW_CHAT, {
     method: 'POST',
     headers: {
@@ -213,12 +219,14 @@ export const createNewChat = async (): Promise<ChatResponse> => {
       'Authorization': `Bearer ${token}`
     }
   });
-
+  if (response.status === 401) {
+    handle401();
+    throw new Error('Unauthorized');
+  }
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(errorData.detail || 'Failed to create new chat');
   }
-
   return response.json();
 };
 
@@ -245,15 +253,13 @@ export const resetCurrentChat = () => {
 
 export const queryChatMessage = async (chatId: string, message: string): Promise<QueryResponse> => {
   const token = getToken();
-  
   if (!token) {
+    handle401();
     throw new Error('Authentication required');
   }
-  
   if (!chatId) {
     throw new Error('Chat ID is required');
   }
-  
   const response = await fetch(API_ENDPOINTS.QUERY_CHAT(chatId), {
     method: 'POST',
     headers: {
@@ -262,34 +268,37 @@ export const queryChatMessage = async (chatId: string, message: string): Promise
     },
     body: JSON.stringify({ message })
   });
-
+  if (response.status === 401) {
+    handle401();
+    throw new Error('Unauthorized');
+  }
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(errorData.detail || 'Failed to send message');
   }
-
   return response.json();
 };
 
 export const getChatHistory = async (timePeriod: 'today' | 'week' | 'month'): Promise<ChatHistoryItem[]> => {
   const token = getToken();
-  
   if (!token) {
+    handle401();
     throw new Error('Authentication required');
   }
-  
   const response = await fetch(API_ENDPOINTS.CHAT_HISTORY(timePeriod), {
     method: 'GET',
     headers: {
       'Authorization': `Bearer ${token}`
     }
   });
-
+  if (response.status === 401) {
+    handle401();
+    throw new Error('Unauthorized');
+  }
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(errorData.detail || 'Failed to fetch chat history');
   }
-
   return response.json();
 };
 
@@ -311,29 +320,31 @@ export const clearAllData = () => {
 
 export const getStripeProducts = async (): Promise<StripeProductsResponse> => {
   const token = getToken();
-  
   if (!token) {
+    handle401();
     throw new Error('Authentication required');
   }
-  
   const response = await fetch(API_ENDPOINTS.STRIPE_PRODUCTS, {
     method: 'GET',
     headers: {
       'Authorization': `Bearer ${token}`
     }
   });
-
+  if (response.status === 401) {
+    handle401();
+    throw new Error('Unauthorized');
+  }
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(errorData.detail || 'Failed to fetch subscription plans');
   }
-
   return response.json();
 };
 
 export const createStripePaymentIntent = async (plan: string): Promise<PaymentIntentResponse> => {
   const token = getToken();
   if (!token) {
+    handle401();
     throw new Error('Authentication required');
   }
   const response = await fetch(`${BASE_URL}/stripe/create-payment-intent`, {
@@ -344,6 +355,10 @@ export const createStripePaymentIntent = async (plan: string): Promise<PaymentIn
     },
     body: JSON.stringify({ plan })
   });
+  if (response.status === 401) {
+    handle401();
+    throw new Error('Unauthorized');
+  }
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(errorData.detail || 'Failed to create payment intent');
