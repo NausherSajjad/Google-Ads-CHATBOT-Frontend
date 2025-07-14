@@ -174,8 +174,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
 
   const featuredNavItems: NavItem[] = [
     { id: "contact-lens", title: "New Chat" },
-    { id: "explore", title: "Explore Contact Lens" },
-    { id: "library", title: "Library", count: 1 },
+  
   ];
 
   return (

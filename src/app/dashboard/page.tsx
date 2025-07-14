@@ -73,16 +73,15 @@ export default function Dashboard() {
     window.addEventListener('resize', checkDesktop);
     return () => window.removeEventListener('resize', checkDesktop);
   }, []);
-//   const inputBarStyle: React.CSSProperties = isDesktop
-//     ? { top: '35%', bottom: 'auto', marginBottom: '0' }
-//     : { top: 'auto', bottom: '0', marginBottom: '2vh' };
+
 
 const inputBarStyle: React.CSSProperties = isDesktop
   ? (messages.length > 0 
-      ? { top: 'auto', bottom: '0', marginBottom: '2vh' }  // Bottom when chat has messages
-      : { top: '35%', bottom: 'auto', marginBottom: '0' }   // Center when no messages
+      ? { top: 'auto', bottom: '0', marginBottom: '2vh' } 
+      : { top: '35%', bottom: 'auto', marginBottom: '0' }   
     )
   : { top: 'auto', bottom: '0', marginBottom: '2vh' };
+  
 
   // Protect this route - redirect to login if not authenticated
   useAuthProtection();
@@ -416,7 +415,7 @@ const inputBarStyle: React.CSSProperties = isDesktop
               className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-[#2e2e2e]"
             >
               <MoreHorizontal
-                size={18}
+                size={16}
                 className="text-gray-500 dark:text-gray-400"
               />
             </button>
@@ -425,36 +424,36 @@ const inputBarStyle: React.CSSProperties = isDesktop
             {showMoreMenu && (
               <div 
                 ref={moreMenuRef}
-                className="absolute right-0 top-6 bg-white dark:bg-[#2e2e2e] shadow-lg rounded-lg py-2 w-64 h-23 z-10 border border-gray-200 dark:border-[#262626]"
+                className="absolute right-0 -top-2 bg-white dark:bg-[#2e2e2e] shadow-lg rounded-lg py-1 w-48 z-10 border border-gray-200 dark:border-[#262626]"
                >
-                <div className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer">
-                  <Search size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
-                  <span className="text-gray-800 dark:text-white">Explore Contact Lens</span>
+                <div className="px-3 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer">
+                  <Search size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
+                  <span className="text-sm text-gray-800 dark:text-white">Explore Contact Lens</span>
                 </div>
                 <div className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer">
-                  <Wrench size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
-                  <span className="text-gray-800 dark:text-white">Customize Contact Lens</span>
+                  <Wrench size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
+                  <span className="text-[14px] text-gray-800 dark:text-white">Customize Contact Lens</span>
                 </div>
                 <div 
                   className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
                   onClick={handleSettingsClick}
                 >
-                  <Settings size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
-                  <span className="text-gray-800 dark:text-white">Settings</span>
+                  <Settings size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
+                  <span className="text-sm text-gray-800 dark:text-white">Settings</span>
                 </div>
                 <div 
                   className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
                   onClick={() => router.push('/plans')}
                 >
-                  <Upload size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
-                  <span className="text-gray-800 dark:text-white">Upgrade Plan</span>
+                  <Upload size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
+                  <span className="text-sm text-gray-800 dark:text-white">Upgrade Plan</span>
                 </div>
                 <div 
                   className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
                   onClick={handleLogout}
                 >
-                  <LogOut size={18} className="mr-3 text-gray-500 dark:text-gray-400" />
-                  <span className="text-gray-800 dark:text-white">Log out</span>
+                  <LogOut size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
+                  <span className="text-sm text-gray-800 dark:text-white">Log out</span>
                 </div>
               </div>
             )}
@@ -491,10 +490,16 @@ const inputBarStyle: React.CSSProperties = isDesktop
           : "text-gray-800 dark:text-white"
       } ${message.isLoading ? "animate-pulse" : ""}`}
     >
-      {message.content}
+           {message.isUser
+        ? message.content
+        : message.content.split('\n').map((line, idx) => (
+            <p key={idx} className="mb-2 last:mb-0">{line}</p>
+          ))}
     </div>
   </div>
-))}
+))}  
+
+
           </div>
           <div ref={messagesEndRef} />
 
@@ -543,9 +548,9 @@ const inputBarStyle: React.CSSProperties = isDesktop
                 onChange={handleInput}
                 onKeyDown={handleKeyDown}
                 placeholder={currentChat ? "Type your message..." : "Click 'Contact Lens' in the sidebar to start a chat"}
-                className="w-full py-4 pl-5 pr-14 bg-gray-100 dark:bg-[#40414f] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-white text-base md:text-lg transition-all duration-200"
+                className="w-full py-8 pl-5 pr-14 bg-gray-100 dark:bg-[#40414f] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-hidden  text-gray-800 dark:text-white text-base md:text-lg transition-all duration-200"
                 rows={1}
-                style={{ minHeight: "56px", maxHeight: "140px" }}
+                style={{ minHeight: "100px", maxHeight: "250px" }}
                 disabled={!currentChat || isProcessing}
               />
               <div className="absolute right-2 flex gap-2">

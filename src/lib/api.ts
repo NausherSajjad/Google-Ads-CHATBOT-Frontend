@@ -151,8 +151,9 @@ export const registerUser = async (data: RegisterRequest): Promise<User> => {
 // Local storage helpers - safe for SSR
 export const saveUserData = (data: LoginResponse) => {
   if (isBrowser) {
-    // Set token in cookie with httpOnly flag
-    document.cookie = `token=${data.access_token}; path=/; max-age=2592000; SameSite=Strict`;
+    // Set token in cookie with Secure flag for production/HTTPS
+    document.cookie = `token=${data.access_token}; path=/; max-age=2592000; SameSite=Strict; Secure`;
+    localStorage.setItem('token', data.access_token); // Ensure token is also in localStorage
     localStorage.setItem('user', JSON.stringify(data.user));
   }
 };
@@ -167,10 +168,12 @@ export const getUserData = () => {
 
 export const getToken = () => {
   if (isBrowser) {
-    // Get token from cookie
+    // Try cookie first
     const cookies = document.cookie.split(';');
     const tokenCookie = cookies.find(cookie => cookie.trim().startsWith('token='));
-    return tokenCookie ? tokenCookie.split('=')[1] : null;
+    if (tokenCookie) return tokenCookie.split('=')[1];
+    // Fallback to localStorage
+    return localStorage.getItem('token');
   }
   return null;
 };
