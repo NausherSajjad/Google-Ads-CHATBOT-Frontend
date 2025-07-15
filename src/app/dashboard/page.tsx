@@ -1,5 +1,5 @@
 "use client";
-
+import { ArrowUp } from 'lucide-react';
 import React, { useState, useRef, useEffect } from "react";
 import Sidebar from "@/components/Sidebar";
 import SettingsModal from "@/components/SettingsModal";
@@ -67,20 +67,49 @@ export default function Dashboard() {
   const [isScrolled, setIsScrolled] = useState(false);
   
   const [isDesktop, setIsDesktop] = useState(false);
-  useEffect(() => {
-    const checkDesktop = () => setIsDesktop(window.innerWidth >= 768);
-    checkDesktop();
-    window.addEventListener('resize', checkDesktop);
-    return () => window.removeEventListener('resize', checkDesktop);
-  }, []);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
 
 
-const inputBarStyle: React.CSSProperties = isDesktop
-  ? (messages.length > 0 
-      ? { top: 'auto', bottom: '0', marginBottom: '2vh' } 
-      : { top: '35%', bottom: 'auto', marginBottom: '0' }   
-    )
-  : { top: 'auto', bottom: '0', marginBottom: '2vh' };
+useEffect(() => {
+  const checkDesktop = () => setIsDesktop(window.innerWidth >= 768);
+  checkDesktop();
+  
+  // Mark initial load as complete after a short delay
+  const timer = setTimeout(() => {
+    setIsInitialLoad(false);
+  }, 100);
+  
+  window.addEventListener('resize', checkDesktop);
+  return () => {
+    window.removeEventListener('resize', checkDesktop);
+    clearTimeout(timer);
+  };
+}, []);
+
+
+const inputBarStyle: React.CSSProperties = {
+  ...((isDesktop && !isInitialLoad)
+    ? (messages.length > 0 
+        ? { 
+            top: 'auto', 
+            bottom: '0', 
+            marginBottom: '2vh'
+          } 
+        : { 
+            top: '35%', 
+            bottom: 'auto', 
+            marginBottom: '0'
+          }   
+      )
+    : { 
+        top: 'auto', 
+        bottom: '0', 
+        marginBottom: '2vh'
+      }),
+  opacity: isInitialLoad ? 0 : 1,
+  transform: isInitialLoad ? 'translateY(20px)' : 'translateY(0)',
+  transition: 'all 0.3s ease-in-out'
+};
   
 
   // Protect this route - redirect to login if not authenticated
@@ -395,17 +424,50 @@ const inputBarStyle: React.CSSProperties = isDesktop
             )}
           </div>
 
-          {/* Center: Chat Title */}
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
-            <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[90vw] text-center pointer-events-auto">
-              {currentChat ? currentChat.title : "New Chat"}
-            </h1>
-            {currentChat && (
-              <span className="hidden md:block text-xs text-gray-500 dark:text-gray-400 mt-0.5 pointer-events-auto">
-                {new Date(currentChat.created_at).toLocaleDateString()}
-              </span>
+            {/* <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
+            {currentChat && messages.length > 0 ? (
+              <>
+                <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[90vw] text-center pointer-events-auto">
+                  {currentChat.title}
+                </h1>
+                <span className="hidden md:block text-xs text-gray-500 dark:text-gray-400 mt-0.5 pointer-events-auto">
+                  {new Date(currentChat.created_at).toLocaleDateString()}
+                </span>
+              </>
+            ) : (
+              <button
+                className="text-lg font-semibold text-black dark:text-white pointer-events-auto bg-transparent border-none p-0 m-0 focus:outline-none"
+                onClick={() => router.push('/plans')}
+                tabIndex={0}
+                type="button"
+              >
+                Get Plus
+              </button>
             )}
-          </div>
+          </div> */}
+
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
+  {currentChat && messages.length > 0 && messages.some(msg => !msg.isUser) ? (
+    <>
+      <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[90vw] text-center pointer-events-auto">
+        {currentChat.title}
+      </h1>
+      <span className="hidden md:block text-xs text-gray-500 dark:text-gray-400 mt-0.5 pointer-events-auto">
+        {new Date(currentChat.created_at).toLocaleDateString()}
+      </span>
+    </>
+  ) : (
+    <button
+      className="text-lg font-semibold text-black dark:text-white pointer-events-auto bg-transparent border-none p-0 m-0 focus:outline-none"
+      onClick={() => router.push('/plans')}
+      tabIndex={0}
+      type="button"
+    >
+      Get Plus
+    </button>
+  )}
+</div>
+
 
           {/* Right: More menu */}
           <div className="flex items-center min-w-[40px] justify-end space-x-2 relative">
@@ -541,7 +603,7 @@ const inputBarStyle: React.CSSProperties = isDesktop
         marginRight: '1rem'
       }}
     >
-            <div className="relative flex items-center">
+            {/* <div className="relative flex items-center">
               <textarea
                 ref={inputRef}
                 value={inputValue}
@@ -566,7 +628,39 @@ const inputBarStyle: React.CSSProperties = isDesktop
                   <Send size={20} />
                 </button>
               </div>
-            </div>
+            </div> */}
+
+<div className="relative flex items-center">
+  <textarea
+    ref={inputRef}
+    value={inputValue}
+    onChange={handleInput}
+    onKeyDown={handleKeyDown}
+    placeholder={
+      currentChat
+        ? "Type your message..."
+        : "Click 'Contact Lens' in the sidebar to start a chat"
+    }
+    className="w-full py-5 pl-4 pr-14 bg-gray-100 dark:bg-[#2e2e2e] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-hidden text-gray-800 dark:text-white text-base md:text-[15px] transition-all duration-200"
+    rows={1}
+    style={{ minHeight: "100px", maxHeight: "250px" }}
+    disabled={!currentChat || isProcessing}
+  />
+  <div className="absolute right-2 flex gap-2">
+    <button
+      type="submit"
+      disabled={!inputValue.trim() || !currentChat || isProcessing}
+      className={`p-2 rounded-full transition-colors duration-200 ${
+        inputValue.trim() && currentChat && !isProcessing
+          ? "bg-black text-white dark:bg-white dark:text-black hover:opacity-90"
+          : "bg-black text-white dark:bg-white dark:text-black "
+      }`}
+    >
+      <ArrowUp size={18} />
+    </button>
+  </div>
+</div>
+
           </form>
         </div>
         </div>
