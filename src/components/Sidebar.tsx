@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Menu, List, X, LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { createNewChat, saveCurrentChat, resetCurrentChat, getChatHistory, ChatHistoryItem } from '@/lib/api';
 
 interface NavItem {
   id: string;
@@ -17,12 +16,6 @@ interface NavGroup {
   items: NavItem[];
 }
 
-interface ChatGroup {
-  chat_id: string;
-  title: string;
-  messages: ChatHistoryItem[];
-}
-
 interface SidebarProps {
   className?: string;
   isOpen?: boolean;
@@ -32,16 +25,6 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClose }) => {
   const [isMobile, setIsMobile] = useState(false);
   const [isCreatingChat, setIsCreatingChat] = useState(false);
-  const [chatHistory, setChatHistory] = useState<{
-    today: ChatHistoryItem[];
-    week: ChatHistoryItem[];
-    month: ChatHistoryItem[];
-  }>({
-    today: [],
-    week: [],
-    month: []
-  });
-  const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
   // Handle responsive behavior
@@ -54,37 +37,6 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  // Fetch chat history
-  const fetchChatHistory = async () => {
-    try {
-      setIsLoading(true);
-      const [today, week, month] = await Promise.all([
-        getChatHistory('today'),
-        getChatHistory('week'),
-        getChatHistory('month')
-      ]);
-      setChatHistory({ today, week, month });
-    } catch (error) {
-      console.error('Failed to fetch chat history:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Initial fetch and setup event listener for chat updates
-  useEffect(() => {
-    fetchChatHistory();
-
-    const handleChatUpdate = async () => {
-      await fetchChatHistory();
-    };
-
-    window.addEventListener('chat-updated', handleChatUpdate);
-    return () => {
-      window.removeEventListener('chat-updated', handleChatUpdate);
-    };
-  }, []);
-
   const handleNewChat = async (e: React.MouseEvent<HTMLAnchorElement>) => {
     e.preventDefault();
     
@@ -92,14 +44,11 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
     
     try {
       setIsCreatingChat(true);
-      // Clear any existing chat data
-      resetCurrentChat();
-      // Create new chat
-      const chatData = await createNewChat();
-      // Dispatch event to notify dashboard about the new chat
-      window.dispatchEvent(new CustomEvent('new-chat-created', { 
-        detail: { chatData } 
-      }));
+      // For static version, just simulate loading
+      setTimeout(() => {
+        setIsCreatingChat(false);
+        // You can add any UI updates here if needed
+      }, 500);
     } catch (error) {
       console.error("Failed to create new chat:", error);
     } finally {
@@ -111,70 +60,52 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
     return null;
   }
 
-  // Helper function to group chats by chat_id and sort by timestamp
-  const groupChats = (items: ChatHistoryItem[]): ChatGroup[] => {
-    const chatGroups = new Map<string, ChatGroup>();
-    
-    items.forEach(item => {
-      if (!chatGroups.has(item.chat_id)) {
-        chatGroups.set(item.chat_id, {
-          chat_id: item.chat_id,
-          title: item.chat_title,
-          messages: []
-        });
-      }
-      chatGroups.get(item.chat_id)?.messages.push(item);
-    });
-
-    // Sort messages within each chat by timestamp
-    chatGroups.forEach(group => {
-      group.messages.sort((a, b) => {
-        const dateA = new Date(`${a.date} ${a.time}`);
-        const dateB = new Date(`${b.date} ${b.time}`);
-        return dateA.getTime() - dateB.getTime();
-      });
-    });
-
-    return Array.from(chatGroups.values());
-  };
-
   const handleChatSelect = (chatId: string) => {
-    // Dispatch event to notify dashboard about chat selection
-    window.dispatchEvent(new CustomEvent('chat-selected', { 
-      detail: { chatId } 
-    }));
+    // For static version, you can add any UI updates here
+    console.log('Selected chat:', chatId);
   };
 
+  // Static demo data
   const recentNavItems: NavGroup[] = [
     {
       label: "Today",
-      items: groupChats(chatHistory.today).map(group => ({
-        id: group.chat_id,
-        title: group.title,
-        onClick: () => handleChatSelect(group.chat_id)
-      }))
+      items: [
+        {
+          id: "demo-chat-1",
+          title: "Demo Chat 1",
+          onClick: () => handleChatSelect("demo-chat-1")
+        },
+        {
+          id: "demo-chat-2", 
+          title: "Demo Chat 2",
+          onClick: () => handleChatSelect("demo-chat-2")
+        }
+      ]
     },
     {
       label: "Previous 7 Days",
-      items: groupChats(chatHistory.week).map(group => ({
-        id: group.chat_id,
-        title: group.title,
-        onClick: () => handleChatSelect(group.chat_id)
-      }))
+      items: [
+        {
+          id: "demo-chat-3",
+          title: "Previous Week Chat",
+          onClick: () => handleChatSelect("demo-chat-3")
+        }
+      ]
     },
     {
       label: "Previous 30 Days",
-      items: groupChats(chatHistory.month).map(group => ({
-        id: group.chat_id,
-        title: group.title,
-        onClick: () => handleChatSelect(group.chat_id)
-      }))
+      items: [
+        {
+          id: "demo-chat-4",
+          title: "Old Chat Example",
+          onClick: () => handleChatSelect("demo-chat-4")
+        }
+      ]
     }
   ];
 
   const featuredNavItems: NavItem[] = [
     { id: "contact-lens", title: "New Chat" },
-  
   ];
 
   return (
@@ -198,16 +129,6 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
             <X size={18} className="text-gray-500 dark:text-gray-400" />
           </button>
         )}
-        {/* Hamburger stays for desktop, but is hidden on mobile */}
-        {/* {!isMobile && (
-          <button 
-            onClick={onClose}
-            className={`p-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 ${!isOpen && "mx-auto"}`}
-            aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
-          >
-            <Menu size={18} className="text-gray-500 dark:text-gray-400" />
-          </button>
-        )} */}
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -238,37 +159,31 @@ const Sidebar: React.FC<SidebarProps> = ({ className = "", isOpen = true, onClos
         {/* Recent Conversation Groups */}
         {isOpen && (
           <div className="px-2 pb-4">
-            {isLoading ? (
-              <div className="text-center py-4 text-sm text-gray-500 dark:text-gray-400">
-                Loading chat history...
+            {recentNavItems.map((group, groupIndex) => (
+              <div key={groupIndex} className="mb-3">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 px-3 py-1.5">
+                  {group.label}
+                </h3>
+                {group.items.length > 0 ? (
+                  <ul className="space-y-0.5">
+                    {group.items.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          onClick={item.onClick}
+                          className="w-full text-left flex items-center px-3 py-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm"
+                        >
+                          <span className="truncate">{item.title}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="px-3 py-1.5 text-sm text-gray-500 dark:text-gray-400">
+                    No chats found
+                  </div>
+                )}
               </div>
-            ) : (
-              recentNavItems.map((group, groupIndex) => (
-                <div key={groupIndex} className="mb-3">
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 px-3 py-1.5">
-                    {group.label}
-                  </h3>
-                  {group.items.length > 0 ? (
-                    <ul className="space-y-0.5">
-                      {group.items.map((item) => (
-                        <li key={item.id}>
-                          <button
-                            onClick={item.onClick}
-                            className="w-full text-left flex items-center px-3 py-1.5 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm"
-                          >
-                            <span className="truncate">{item.title}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <div className="px-3 py-1.5 text-sm text-gray-500 dark:text-gray-400">
-                      No chats found
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
+            ))}
           </div>
         )}
       </div>

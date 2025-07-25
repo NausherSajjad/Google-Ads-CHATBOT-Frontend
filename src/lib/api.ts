@@ -1,9 +1,9 @@
 // API base URL
-export const BASE_URL = 'https://api.therightcontact.com/api/v1';
+export const BASE_URL = 'http://127.0.0.1:8000/auth';
 
 // User related endpoints
 export const API_ENDPOINTS = {
-  LOGIN: `${BASE_URL}/users/login`,
+  LOGIN: `${BASE_URL}/google/`,
   REGISTER: `${BASE_URL}/users/register`,
   NEW_CHAT: `${BASE_URL}/users/chat/new`,
   QUERY_CHAT: (chatId: string) => `${BASE_URL}/users/chat/${chatId}/query`,
