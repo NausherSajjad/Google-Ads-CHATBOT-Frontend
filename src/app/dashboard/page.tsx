@@ -1,7 +1,6 @@
 "use client";
 import { ArrowUp } from 'lucide-react';
 import React, { useState, useRef, useEffect } from "react";
-import Sidebar from "@/components/Sidebar";
 import SettingsModal from "@/components/SettingsModal";
 import { useRouter } from "next/navigation";
 import { 
@@ -14,7 +13,6 @@ import {
   Wrench, 
   Upload, 
   LogOut,
-  Menu,
   User
 } from "lucide-react";
 
@@ -53,8 +51,6 @@ export default function Dashboard() {
   const [isAtBottom, setIsAtBottom] = useState(true);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   
   const [isDesktop, setIsDesktop] = useState(false);
@@ -179,49 +175,81 @@ export default function Dashboard() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim() || isProcessing) return;
+ 
+const handleSendMessage = async (e: React.FormEvent) => {
+  e.preventDefault();
+  if (!inputValue.trim() || isProcessing) return;
 
-    const userMessage: ChatMessage = {
-      id: Date.now().toString(),
-      content: inputValue,
-      isUser: true,
-      timestamp: new Date(),
-    };
+  const userMessage: ChatMessage = {
+    id: Date.now().toString(),
+    content: inputValue,
+    isUser: true,
+    timestamp: new Date(),
+  };
 
-    const userInput = inputValue;
-    setInputValue("");
-    setMessages((prev) => [...prev, userMessage]);
+  const userInput = inputValue;
+  setInputValue("");
+  setMessages((prev) => [...prev, userMessage]);
+  
+  const loadingMessageId = (Date.now() + 1).toString();
+  setMessages((prev) => [...prev, {
+    id: loadingMessageId,
+    content: "Thinking...",
+    isUser: false,
+    isLoading: true,
+    timestamp: new Date(),
+  }]);
+  
+  setIsProcessing(true);
+  
+  try {
     
-    const loadingMessageId = (Date.now() + 1).toString();
+    const response = await fetch('http://127.0.0.1:8000/agent/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        query: userInput,
+        mcc_id: localStorage.getItem('selectedCustomer'),
+        customer_id: localStorage.getItem('selectedSubAccount')
+      })
+    });
+
+    const data = await response.json();
+    
+    
+    setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
+    
+   
     setMessages((prev) => [...prev, {
-      id: loadingMessageId,
-      content: "Thinking...",
+      id: (Date.now() + 2).toString(),
+      content: data.response || "No response received",
       isUser: false,
-      isLoading: true,
       timestamp: new Date(),
     }]);
     
-    setIsProcessing(true);
+  } catch (error) {
+    console.error('API Error:', error);
     
-    // Simulate API call with timeout
+  
+    setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
+    
+
+    setMessages((prev) => [...prev, {
+      id: (Date.now() + 2).toString(),
+      content: "Sorry, there was an error processing your request.",
+      isUser: false,
+      timestamp: new Date(),
+    }]);
+  } finally {
+    setIsProcessing(false);
+    
     setTimeout(() => {
-      setMessages((prev) => prev.filter(msg => msg.id !== loadingMessageId));
-      setMessages((prev) => [...prev, {
-        id: (Date.now() + 2).toString(),
-        content: "This is a demo response. Your message was: " + userInput,
-        isUser: false,
-        timestamp: new Date(),
-      }]);
-      
-      setIsProcessing(false);
-      
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, 100);
-    }, 1500);
-  };
+      inputRef.current?.focus();
+    }, 100);
+  }
+};
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -247,41 +275,19 @@ export default function Dashboard() {
     setShowMoreMenu(false);
   };
 
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-      if (window.innerWidth >= 768) setSidebarOpen(true);
-      else setSidebarOpen(false);
-    };
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
   return (
     <div className="flex h-screen overflow-hidden bg-white dark:bg-[#262626]"> 
-    
-      <Sidebar isOpen={isMobile ? sidebarOpen : true} onClose={() => setSidebarOpen(false)} />
 
       <main className="flex flex-col flex-1 overflow-hidden">
         {/* Navbar*/}
         <nav className={`relative flex items-center justify-between px-4 py-2 bg-white dark:bg-[#262626] min-h-[56px] transition-all duration-200 ${
           isScrolled ? 'border-b border-gray-200 dark:border-[#2e2e2e]' : ''
         }`}>
-          {/* Left: Hamburger for mobile */}
+          {/* Left: Empty space for balance */}
           <div className="flex items-center min-w-[48px]">
-            {isMobile && (
-              <button
-                className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 mr-2"
-                onClick={() => setSidebarOpen(true)}
-                aria-label="Open sidebar"
-              >
-                <Menu size={22} className="text-gray-500 dark:text-gray-400" />
-              </button>
-            )}
           </div>
 
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
+          {/* <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
             {currentChat && messages.length > 0 && messages.some(msg => !msg.isUser) ? (
               <>
                 <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[90vw] text-center pointer-events-auto">
@@ -292,16 +298,11 @@ export default function Dashboard() {
                 </span>
               </>
             ) : (
-              <button
-                className="text-lg font-semibold text-black dark:text-white pointer-events-auto bg-transparent border-none p-0 m-0 focus:outline-none"
-                onClick={() => router.push('/plans')}
-                tabIndex={0}
-                type="button"
-              >
-                Get Plus
-              </button>
+              <h1 className="text-lg font-semibold text-gray-800 dark:text-white pointer-events-auto">
+                Chat Dashboard
+              </h1>
             )}
-          </div>
+          </div> */}
 
           {/* Right: More menu */}
           <div className="flex items-center min-w-[40px] justify-end space-x-2 relative">
@@ -416,7 +417,7 @@ export default function Dashboard() {
               onSubmit={handleSendMessage}
               className="w-full max-w-3xl pointer-events-auto"
               style={{ 
-                marginLeft: isMobile ? '1rem' : '16rem',  // Sidebar width ke liye adjust
+                marginLeft: '1rem',
                 marginRight: '1rem'
               }}
             >

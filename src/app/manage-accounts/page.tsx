@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function SelectSubAccount() {
-  const [subAccounts, setSubAccounts] = useState<string[]>([]);
+  const [subAccounts, setSubAccounts] = useState<any[]>([]);
   const [selected, setSelected] = useState('');
+
   const router = useRouter();
 
  async function fetchSubaccounts() {
@@ -23,8 +24,9 @@ useEffect(() => {
 }, []);
 
   const handleFinish = () => {
-    localStorage.setItem('selectedSubAccount', selected);
-    router.push('/dashboard');
+   const cleanId = selected.replace('customers/', '');
+  localStorage.setItem('selectedSubAccount', cleanId);
+  router.push('/dashboard');
   };
 
   return (
@@ -36,9 +38,14 @@ useEffect(() => {
         value={selected}
       >
         <option value="">Select...</option>
-        {subAccounts.map((id) => (
-          <option key={id} value={id}>{id}</option>
-        ))}
+      {subAccounts.map((account, index) => (
+  <option 
+    key={account?.customer_id || index} 
+    value={account.customer_id}
+  >
+    {account.name || account.customer_id}
+  </option>
+))}
       </select>
       <button
         onClick={handleFinish}
