@@ -287,22 +287,13 @@ const handleSendMessage = async (e: React.FormEvent) => {
           <div className="flex items-center min-w-[48px]">
           </div>
 
-          {/* <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
-            {currentChat && messages.length > 0 && messages.some(msg => !msg.isUser) ? (
-              <>
-                <h1 className="text-lg font-semibold text-gray-800 dark:text-white truncate max-w-[90vw] text-center pointer-events-auto">
-                  {currentChat.title}
-                </h1>
-                <span className="hidden md:block text-xs text-gray-500 dark:text-gray-400 mt-0.5 pointer-events-auto">
-                  {new Date(currentChat.created_at).toLocaleDateString()}
-                </span>
-              </>
-            ) : (
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
+            
               <h1 className="text-lg font-semibold text-gray-800 dark:text-white pointer-events-auto">
-                Chat Dashboard
+               Google Ads ChatBot
               </h1>
-            )}
-          </div> */}
+        
+          </div>
 
           {/* Right: More menu */}
           <div className="flex items-center min-w-[40px] justify-end space-x-2 relative">
@@ -323,26 +314,38 @@ const handleSendMessage = async (e: React.FormEvent) => {
                 ref={moreMenuRef}
                 className="absolute right-0 -top-2 bg-white dark:bg-[#2e2e2e] shadow-lg rounded-lg py-2 w-64 z-10 border border-gray-200 dark:border-[#262626]"
                >
-                {/* User Profile Section */}
+
                 {userInfo && (
-                  <>
-                    <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-600">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-                          <User size={16} className="text-white" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-800 dark:text-white truncate">
-                            {userInfo.name}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                            {userInfo.email}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
+  <>
+    <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-600">
+      <div className="flex items-center space-x-3">
+        <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+          <User size={16} className="text-white" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-gray-800 dark:text-white truncate">
+            {userInfo.name}
+          </p>
+          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+            {userInfo.email}
+          </p>
+          {/* MCC ID */}
+          {localStorage.getItem('selectedCustomer') && (
+            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+              MCC: {localStorage.getItem('selectedCustomer')}
+            </p>
+          )}
+          {/* Customer ID */}
+          {localStorage.getItem('selectedSubAccount') && (
+            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+              Customer: {localStorage.getItem('selectedSubAccount')}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  </>
+)}
                 
                 {/* Settings Option */}
                 <div 
