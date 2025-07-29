@@ -315,7 +315,7 @@ const handleSendMessage = async (e: React.FormEvent) => {
                 className="absolute right-0 -top-2 bg-white dark:bg-[#2e2e2e] shadow-lg rounded-lg py-2 w-64 z-10 border border-gray-200 dark:border-[#262626]"
                >
 
-                {userInfo && (
+{userInfo && (
   <>
     <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-600">
       <div className="flex items-center space-x-3">
