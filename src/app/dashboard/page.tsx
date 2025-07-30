@@ -2,6 +2,7 @@
 import { ArrowUp } from 'lucide-react';
 import React, { useState, useRef, useEffect } from "react";
 import SettingsModal from "@/components/SettingsModal";
+import Sidebar from "@/components/Sidebar"
 import { useRouter } from "next/navigation";
 import { 
   Send, 
@@ -13,7 +14,8 @@ import {
   Wrench, 
   Upload, 
   LogOut,
-  User
+  User,
+  Menu
 } from "lucide-react";
 
 interface ChatMessage {
@@ -38,6 +40,7 @@ export default function Dashboard() {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [currentChat, setCurrentChat] = useState<any>({
     chat_id: "demo-chat",
     title: "New Chat",
@@ -276,7 +279,20 @@ const handleSendMessage = async (e: React.FormEvent) => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white dark:bg-[#262626]"> 
+   <div className="flex h-screen overflow-hidden bg-white dark:bg-[#262626]">
+  {/* Sidebar */}
+  <Sidebar 
+    isOpen={sidebarOpen} 
+    onToggle={() => setSidebarOpen(!sidebarOpen)}
+    onClose={() => setSidebarOpen(false)}
+  />
+  
+  {sidebarOpen && (
+    <div 
+      className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+      onClick={() => setSidebarOpen(false)}
+    />
+  )}
 
       <main className="flex flex-col flex-1 overflow-hidden">
         {/* Navbar*/}
@@ -284,8 +300,15 @@ const handleSendMessage = async (e: React.FormEvent) => {
           isScrolled ? 'border-b border-gray-200 dark:border-[#2e2e2e]' : ''
         }`}>
           {/* Left: Empty space for balance */}
-          <div className="flex items-center min-w-[48px]">
-          </div>
+         {/* Left: Menu button */}
+<div className="flex items-center min-w-[48px]">
+  <button
+    onClick={() => setSidebarOpen(!sidebarOpen)}
+    className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-[#2e2e2e] md:hidden"
+  >
+    <Menu size={20} className="text-gray-600 dark:text-gray-300" />
+  </button>
+</div>
 
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
             
@@ -411,10 +434,19 @@ const handleSendMessage = async (e: React.FormEvent) => {
         </div>
 
         {/* Input Area */}
-        <div
+        {/* <div
           className="pointer-events-none w-full flex justify-center items-end min-h-[100px] md:min-h-[120px] absolute left-0 right-0 z-20"
           style={inputBarStyle}
-        >
+        > */}
+        {/* Input Area */}
+<div
+ className={`pointer-events-none w-500px flex justify-center items-end min-h-[100px] md:min-h-[120px] absolute z-20 transition-all duration-300 ${
+  sidebarOpen ? 'md:left-64' : 'md:left-0'
+} left-0 right-0`}
+  style={inputBarStyle}
+>
+
+
           <div className="w-full flex justify-center">
             <form
               onSubmit={handleSendMessage}
