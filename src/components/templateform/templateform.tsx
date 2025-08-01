@@ -6,13 +6,13 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import Sidebar from "@/components/Sidebar"
 
 type FieldType = 'text' | 'number' | 'textarea';
 
 interface FieldConfig {
   name: string;
   label: string;
- 
   type: FieldType;
 }
 
@@ -27,7 +27,7 @@ const fields: FieldConfig[] = [
 
 const  TemplateForm=() =>{
   const [formData, setFormData] = useState<Record<string, string>>({});
-
+   const [sidebarOpen, setSidebarOpen] = useState(true);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
@@ -59,9 +59,27 @@ const  TemplateForm=() =>{
     </div>
   );
 
-  return (
-    <div className="max-w-2xl mx-auto mt-10 px-4">
-      <Card className="shadow-md">
+ return (
+  <div className="flex min-h-screen bg-gray-50">
+    <Sidebar 
+      isOpen={sidebarOpen} 
+      onToggle={() => setSidebarOpen(!sidebarOpen)}
+      onClose={() => setSidebarOpen(false)}
+    />
+    
+    {sidebarOpen && (
+      <div 
+        className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+        onClick={() => setSidebarOpen(false)}
+      />
+    )}
+
+    {/* <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'md:ml-64' : 'md:ml-0'}`}>
+      <div className=" mx-auto mt-10 px-4"> */}
+      <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'md:ml-54' : 'md:ml-0'}`}>
+  <div className="flex justify-center items-start min-h-screen pt-10 px-4">
+    <div className="w-full max-w-2xl">
+        <Card className="shadow-md">
         <CardContent className="p-6 space-y-5">
           <h2 className="text-2xl font-semibold text-gray-800">Create Campaign Template</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -72,6 +90,9 @@ const  TemplateForm=() =>{
           </form>
         </CardContent>
       </Card>
+    </div>
+    </div>
+    </div>
     </div>
   );
 }

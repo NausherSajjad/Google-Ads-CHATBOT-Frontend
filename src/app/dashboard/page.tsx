@@ -285,6 +285,7 @@ const handleSendMessage = async (e: React.FormEvent) => {
     isOpen={sidebarOpen} 
     onToggle={() => setSidebarOpen(!sidebarOpen)}
     onClose={() => setSidebarOpen(false)}
+    onSettingsClick={() => setShowSettingsModal(true)} 
   />
   
   {sidebarOpen && (
@@ -319,7 +320,7 @@ const handleSendMessage = async (e: React.FormEvent) => {
           </div>
 
           {/* Right: More menu */}
-          <div className="flex items-center min-w-[40px] justify-end space-x-2 relative">
+          {/* <div className="flex items-center min-w-[40px] justify-end space-x-2 relative">
             <button 
               ref={moreButtonRef}
               onClick={toggleMoreMenu}
@@ -331,7 +332,6 @@ const handleSendMessage = async (e: React.FormEvent) => {
               />
             </button>
 
-            {/* More Options Menu (Dropdown/Modal) */}
             {showMoreMenu && (
               <div 
                 ref={moreMenuRef}
@@ -352,13 +352,13 @@ const handleSendMessage = async (e: React.FormEvent) => {
           <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
             {userInfo.email}
           </p>
-          {/* MCC ID */}
+        
           {localStorage.getItem('selectedCustomer') && (
             <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
               MCC: {localStorage.getItem('selectedCustomer')}
             </p>
           )}
-          {/* Customer ID */}
+         
           {localStorage.getItem('selectedSubAccount') && (
             <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
               Customer: {localStorage.getItem('selectedSubAccount')}
@@ -369,8 +369,6 @@ const handleSendMessage = async (e: React.FormEvent) => {
     </div>
   </>
 )}
-                
-                {/* Settings Option */}
                 <div 
                   className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
                   onClick={handleSettingsClick}
@@ -378,8 +376,7 @@ const handleSendMessage = async (e: React.FormEvent) => {
                   <Settings size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
                   <span className="text-sm text-gray-800 dark:text-white">Settings</span>
                 </div>
-                
-                {/* Logout Option */}
+             
                 <div 
                   className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
                   onClick={handleLogout}
@@ -389,15 +386,15 @@ const handleSendMessage = async (e: React.FormEvent) => {
                 </div>
               </div>
             )}
-          </div>
+          </div> */}
         </nav>
 
-        {/* Chat Container */}
+     
         <div
           ref={chatContainerRef}
           className="flex-1 overflow-y-auto p-4 scroll-smooth w-full pb-40"
         >
-          {/* Display messages */}
+      
            <div className="max-w-3xl mx-auto w-full">
             {messages.map((message) => (
               <div key={message.id} className="flex mb-4 w-full">

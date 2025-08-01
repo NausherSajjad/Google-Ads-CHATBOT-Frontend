@@ -6,12 +6,13 @@ import { Input } from "@/components/ui/input";
 import { RefreshCw, TrendingUp, TrendingDown, Eye, MousePointer, DollarSign, Target, Calendar, Filter } from "lucide-react";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
-
+import Sidebar from "@/components/Sidebar"
 const PerformanceDashboard = () => {
   const [dateRange, setDateRange] = useState("");
   const [account, setAccount] = useState("");
   const [campaignType, setCampaignType] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
+    const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // Sample data for charts
   const performanceData = [
@@ -74,15 +75,15 @@ const PerformanceDashboard = () => {
       color: "text-orange-600",
       bgColor: "bg-orange-50"
     },
-    { 
-      label: "Total Spend", 
-      value: "$2,485", 
-      change: "+15.7%", 
-      trend: "up", 
-      icon: DollarSign,
-      color: "text-purple-600",
-      bgColor: "bg-purple-50"
-    },
+    // { 
+    //   label: "Total Spend", 
+    //   value: "$2,485", 
+    //   change: "+15.7%", 
+    //   trend: "up", 
+    //   icon: DollarSign,
+    //   color: "text-purple-600",
+    //   bgColor: "bg-purple-50"
+    // },
     { 
       label: "Conversions", 
       value: "128", 
@@ -104,7 +105,22 @@ const PerformanceDashboard = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-6 overflow-hidden">
+    <div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 ">
+<Sidebar 
+    isOpen={sidebarOpen} 
+    onToggle={() => setSidebarOpen(!sidebarOpen)}
+    onClose={() => setSidebarOpen(false)}
+  />
+  
+  {sidebarOpen && (
+    <div 
+      className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+      onClick={() => setSidebarOpen(false)}
+    />
+  )}
+      {/* <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-54' : 'ml-0'}`}> */}
+      <div className="flex-1 transition-all duration-300">
+  <div className="flex justify-center items-start min-h-screen pt-10 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
         
         {/* Header */}
@@ -178,7 +194,7 @@ const PerformanceDashboard = () => {
         </Card>
 
         {/* KPI Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
           {metrics.map((metric, index) => {
             const IconComponent = metric.icon;
             return (
@@ -280,7 +296,7 @@ const PerformanceDashboard = () => {
                     <th className="text-left p-4 font-medium text-gray-700">Impressions</th>
                     <th className="text-left p-4 font-medium text-gray-700">CTR</th>
                     <th className="text-left p-4 font-medium text-gray-700">CPC</th>
-                    <th className="text-left p-4 font-medium text-gray-700">Spend</th>
+                    {/* <th className="text-left p-4 font-medium text-gray-700">Spend</th> */}
                     <th className="text-left p-4 font-medium text-gray-700">Conversions</th>
                     {/* <th className="text-left p-4 font-medium text-gray-700">Status</th> */}
                   </tr>
@@ -293,7 +309,7 @@ const PerformanceDashboard = () => {
                       <td className="p-4 text-gray-700">{campaign.impressions}</td>
                       <td className="p-4 text-gray-700">{campaign.ctr}</td>
                       <td className="p-4 text-gray-700">{campaign.cpc}</td>
-                      <td className="p-4 text-gray-700">{campaign.spend}</td>
+                      {/* <td className="p-4 text-gray-700">{campaign.spend}</td> */}
                       <td className="p-4 text-gray-700">{campaign.conversions}</td>
                       {/* <td className="p-4">
                         <span className={`px-3 py-1 rounded-full text-xs font-medium ${
@@ -311,7 +327,8 @@ const PerformanceDashboard = () => {
             </div>
           </CardContent>
         </Card>
-
+        </div>
+        </div>
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
+import Sidebar from "@/components/Sidebar"
 
 const BulkCampaignForm = () => {
   const [template, setTemplate] = useState("");
@@ -13,6 +14,7 @@ const BulkCampaignForm = () => {
   const [objective, setObjective] = useState("");
   const [campaignCount, setCampaignCount] = useState("");
   const [loading, setLoading] = useState(false);
+ const [sidebarOpen, setSidebarOpen] = useState(true);
   const [feedback, setFeedback] = useState<null | string>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,7 +33,23 @@ const BulkCampaignForm = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto mt-10 px-4">
+   <div className="flex min-h-screen bg-gray-50">
+        <Sidebar 
+      isOpen={sidebarOpen} 
+      onToggle={() => setSidebarOpen(!sidebarOpen)}
+      onClose={() => setSidebarOpen(false)}
+    />
+    
+    {sidebarOpen && (
+      <div 
+        className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+        onClick={() => setSidebarOpen(false)}
+      />
+    )}
+
+    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'md:ml-54' : 'md:ml-0'}`}>
+  <div className="flex justify-center items-start min-h-screen pt-10 px-4">
+    <div className="w-full max-w-2xl">
       <Card className="shadow-md">
         <CardContent className="p-6 space-y-5">
           <h2 className="text-2xl font-semibold text-gray-800">Bulk Campaign Creator</h2>
@@ -128,6 +146,9 @@ const BulkCampaignForm = () => {
           )}
         </CardContent>
       </Card>
+    </div>
+    </div>
+    </div>
     </div>
   );
 };
