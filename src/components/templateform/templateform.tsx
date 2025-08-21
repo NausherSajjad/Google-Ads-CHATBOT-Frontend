@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
+import { saveTemplate } from '@/utils/api';
 
 type FieldType = 'text' | 'number' | 'textarea';
 
@@ -32,32 +33,34 @@ const  TemplateForm=() =>{
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Form Data:', formData);
-    // send formData to backend if needed
+    setMessage(null);
+    try {
+      setSubmitting(true);
+      const user = JSON.parse(localStorage.getItem('googleUser') || '{}');
+      const payload = {
+        template_name: formData['templateName'] || '',
+        Budget: Number(formData['budget'] || 0),
+        Target_location: formData['location'] || '',
+        keywords: formData['keywords'] || '',
+        Ad_headline: formData['headline'] || '',
+        Ad_description: formData['description'] || '',
+        user_id: user?.user_id || '',
+      };
+      const res = await saveTemplate(payload);
+      setMessage(res.message || 'Template saved successfully');
+    } catch (err: any) {
+      setMessage(err?.message || 'Failed to save template');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const FormField = ({ field }: { field: FieldConfig }) => (
-    <div>
-      <Label htmlFor={field.name}>{field.label}</Label>
-      {field.type === 'textarea' ? (
-        <Textarea
-          name={field.name}
-          value={formData[field.name] || ''}
-          onChange={handleChange}
-        
-        />
-      ) : (
-        <Input
-          name={field.name}
-          value={formData[field.name] || ''}
-          onChange={handleChange}
-          type={field.type}
-        />
-      )}
-    </div>
-  );
+  // Render fields inline to prevent re-mounts that can steal focus
 
  return (
   <div className="flex min-h-screen bg-gray-50">
@@ -84,10 +87,35 @@ const  TemplateForm=() =>{
           <h2 className="text-2xl font-semibold text-gray-800">Create Campaign Template</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             {fields.map((field) => (
-              <FormField key={field.name} field={field} />
+              <div key={field.name}>
+                <Label htmlFor={field.name}>{field.label}</Label>
+                {field.type === 'textarea' ? (
+                  <Textarea
+                    id={field.name}
+                    name={field.name}
+                    value={formData[field.name] || ''}
+                    onChange={handleChange}
+                  />
+                ) : (
+                  <Input
+                    id={field.name}
+                    name={field.name}
+                    value={formData[field.name] || ''}
+                    onChange={handleChange}
+                    type={field.type}
+                  />
+                )}
+              </div>
             ))}
-            <Button type="submit" className="w-full">Save Template</Button>
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? 'Saving...' : 'Save Template'}
+            </Button>
           </form>
+          {message && (
+            <div className="text-center text-sm mt-2">
+              {message}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

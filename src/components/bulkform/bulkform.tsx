@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
+import { bulkCreateCampaigns } from '@/utils/api';
 
 const BulkCampaignForm = () => {
   const [template, setTemplate] = useState("");
@@ -23,8 +24,16 @@ const BulkCampaignForm = () => {
     setFeedback(null);
 
     try {
-      await new Promise((res) => setTimeout(res, 1000));
-      setFeedback("Bulk campaigns created successfully!");
+      const response = await bulkCreateCampaigns({
+        template_name: template,
+        budget_per_campaign: Number(budget),
+        number_of_campaigns: Number(campaignCount)
+      });
+      const count = Number(campaignCount);
+      const successMsg = isNaN(count)
+        ? (response.message || "Bulk campaigns created successfully!")
+        : `${count} ${count === 1 ? 'campaign' : 'campaigns'} created successfully!`;
+      setFeedback(successMsg);
     } catch (error) {
       setFeedback("Something went wrong. Try again.");
     } finally {

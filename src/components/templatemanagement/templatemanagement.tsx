@@ -1,13 +1,15 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Edit, Trash2, Plus } from 'lucide-react';
+import { Edit, Trash2, Plus, RefreshCw } from 'lucide-react';
 import Sidebar from "@/components/Sidebar"
 import Link from "next/link"
+import { getBudgets, BudgetData } from "@/utils/api";
+
 // Template interface
 interface Template {
   id: string;
@@ -16,52 +18,38 @@ interface Template {
   defaultBudget: string;
   defaultLocations: string;
   defaultObjective: string;
-  // createdBy: string;
   createdAt: string;
 }
 
-// Mock data for Google Ads templates
-const mockTemplates: Template[] = [
-  {
-    id: '1',
-    name: 'Search Campaign - Electronics',
-    description: 'Google Ads search campaign for electronics products',
-    defaultBudget: '1000',
-    defaultLocations: 'United States, Canada',
-    defaultObjective: 'conversions',
-    // createdBy: 'John Smith',
-    createdAt: '2025-01-15'
-  },
-  {
-    id: '2',
-    name: 'Display Campaign - Fashion',
-    description: 'Google Ads display campaign for fashion brands',
-    defaultBudget: '750',
-    defaultLocations: 'United Kingdom, Australia',
-    defaultObjective: 'traffic',
-    // createdBy: 'Sarah Johnson',
-    createdAt: '2025-01-20'
-  },
-  {
-    id: '3',
-    name: 'Shopping Campaign - Home Decor',
-    description: 'Google Shopping ads for home decoration items',
-    defaultBudget: '500',
-    defaultLocations: 'Germany, France, Italy',
-    defaultObjective: 'conversions',
-    // createdBy: 'Mike Wilson',
-    createdAt: '2025-01-25'
-  },
- 
-];
-
 const TemplateManagement = () => {
-  const [templates, setTemplates] = useState<Template[]>(mockTemplates);
+  const [templates, setTemplates] = useState<Template[]>([]);
   const [currentView, setCurrentView] = useState<'list' | 'form'>('list');
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<null | string>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [budgets, setBudgets] = useState<BudgetData[]>([]);
+  const [loadingBudgets, setLoadingBudgets] = useState(true);
+  const [budgetError, setBudgetError] = useState<string | null>(null);
+
+  // Load budgets on component mount
+  useEffect(() => {
+    loadBudgets();
+  }, []);
+
+  const loadBudgets = async () => {
+    try {
+      setLoadingBudgets(true);
+      setBudgetError(null);
+      const response = await getBudgets();
+      setBudgets(response.budgets || []);
+    } catch (err: any) {
+      setBudgetError(err.message || 'Failed to load budgets');
+      console.error('Error loading budgets:', err);
+    } finally {
+      setLoadingBudgets(false);
+    }
+  };
 
   // Form state
   const [formData, setFormData] = useState({
@@ -124,7 +112,6 @@ const TemplateManagement = () => {
         const newTemplate: Template = {
           id: Date.now().toString(),
           ...formData,
-          // createdBy: 'Current User',
           createdAt: new Date().toISOString().split('T')[0]
         };
         setTemplates([...templates, newTemplate]);
@@ -313,6 +300,59 @@ const TemplateList = () => (
                   No Google Ads templates found. Create your first template to get started!
                 </div>
               )}
+
+              {/* Budgets Section */}
+              <div className="mt-8">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-gray-800">Campaign Budgets</h3>
+                  <Button 
+                    onClick={loadBudgets} 
+                    variant="outline" 
+                    size="sm"
+                    disabled={loadingBudgets}
+                    className="flex items-center gap-2"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${loadingBudgets ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </Button>
+                </div>
+
+                {loadingBudgets ? (
+                  <div className="text-center py-4">
+                    <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
+                    <p className="text-gray-600">Loading budgets...</p>
+                  </div>
+                ) : budgetError ? (
+                  <div className="text-center py-4">
+                    <p className="text-red-600 mb-2">{budgetError}</p>
+                    <Button onClick={loadBudgets} variant="outline" size="sm">
+                      Retry
+                    </Button>
+                  </div>
+                ) : budgets.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {budgets.map((budget) => (
+                      <Card key={budget.id} className="border border-gray-200 hover:shadow-md transition-shadow">
+                        <CardContent className="p-4">
+                          <div className="space-y-2">
+                            <h4 className="font-semibold text-gray-800 truncate">{budget.name}</h4>
+                            <div className="text-sm text-gray-600">
+                              <span className="font-medium">Budget:</span> ${(budget.amount_micros / 1000000).toFixed(2)}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              ID: {budget.id}
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-500">
+                    No budgets found. Create some campaigns to see budget data here.
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
         </div>
