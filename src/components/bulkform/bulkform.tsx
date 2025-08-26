@@ -6,7 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
-import { bulkCreateCampaigns } from '@/utils/api';
+import { bulkCreateCampaigns } from '@/lib/api';
 
 const BulkCampaignForm = () => {
   const [template, setTemplate] = useState("");
@@ -42,7 +42,7 @@ const BulkCampaignForm = () => {
   };
 
   return (
-   <div className="flex min-h-screen bg-gray-50">
+   <div className="flex min-h-screen bg-white">
         <Sidebar 
       isOpen={sidebarOpen} 
       onToggle={() => setSidebarOpen(!sidebarOpen)}
@@ -59,19 +59,19 @@ const BulkCampaignForm = () => {
     <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'md:ml-54' : 'md:ml-0'}`}>
   <div className="flex justify-center items-start min-h-screen pt-10 px-4">
     <div className="w-full max-w-2xl">
-      <Card className="shadow-md">
-        <CardContent className="p-6 space-y-5">
+      <Card className="shadow-md bg-white border-white">
+        <CardContent className="p-6 space-y-5 bg-white">
           <h2 className="text-2xl font-semibold text-gray-800">Bulk Campaign Creator</h2>
           
           <div className="space-y-4">
             {/* Template Selection */}
             <div>
-              <Label htmlFor="template">Select Template</Label>
+              <Label htmlFor="template" className="text-gray-800">Select Template</Label>
               <select
                 id="template"
                 value={template}
                 onChange={(e) => setTemplate(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 required
               >
                 <option value="">Choose a Template</option>
@@ -83,7 +83,7 @@ const BulkCampaignForm = () => {
 
             {/* Budget */}
             <div>
-              <Label htmlFor="budget">Budget per Campaign (USD)</Label>
+              <Label htmlFor="budget" className="text-gray-800">Budget per Campaign (USD)</Label>
               <Input
                 id="budget"
                 type="number"
@@ -91,12 +91,13 @@ const BulkCampaignForm = () => {
                 onChange={(e) => setBudget(e.target.value)}
                 placeholder=""
                 required
+                className="bg-white border-gray-200 text-gray-800"
               />
             </div>
 
             {/* Locations */}
             <div>
-              <Label htmlFor="locations">Target Locations</Label>
+              <Label htmlFor="locations" className="text-gray-800">Target Locations</Label>
               <Textarea
                 id="locations"
                 value={locations}
@@ -104,17 +105,18 @@ const BulkCampaignForm = () => {
                 placeholder=""
                 rows={2}
                 required
+                className="bg-white border-gray-200 text-gray-800"
               />
             </div>
 
             {/* Objective */}
             <div>
-              <Label htmlFor="objective">Campaign Objective</Label>
+              <Label htmlFor="objective" className="text-gray-800">Campaign Objective</Label>
               <select
                 id="objective"
                 value={objective}
                 onChange={(e) => setObjective(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 required
               >
                 <option value="">Select Objective</option>
@@ -126,7 +128,7 @@ const BulkCampaignForm = () => {
 
             {/* Number of Campaigns */}
             <div>
-              <Label htmlFor="campaignCount">Number of Campaigns</Label>
+              <Label htmlFor="campaignCount" className="text-gray-800">Number of Campaigns</Label>
               <Input
                 id="campaignCount"
                 type="number"
@@ -134,13 +136,14 @@ const BulkCampaignForm = () => {
                 onChange={(e) => setCampaignCount(e.target.value)}
                 placeholder=""
                 required
+                className="bg-white border-gray-200 text-gray-800"
               />
             </div>
 
             {/* Submit Button */}
             <Button
               onClick={handleSubmit}
-              className="w-full"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
               disabled={loading}
             >
               {loading ? "Creating Campaigns..." : "Create Bulk Campaigns"}
@@ -163,3 +166,4 @@ const BulkCampaignForm = () => {
 };
 
 export default BulkCampaignForm;
+
