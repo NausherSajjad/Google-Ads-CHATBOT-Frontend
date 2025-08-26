@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -16,52 +16,69 @@ interface Template {
   defaultBudget: string;
   defaultLocations: string;
   defaultObjective: string;
-  // createdBy: string;
-  createdAt: string;
+  
+  keywords?: string;
+  adHeadline?: string;
 }
 
-// Mock data for Google Ads templates
-const mockTemplates: Template[] = [
-  {
-    id: '1',
-    name: 'Search Campaign - Electronics',
-    description: 'Google Ads search campaign for electronics products',
-    defaultBudget: '1000',
-    defaultLocations: 'United States, Canada',
-    defaultObjective: 'conversions',
-    // createdBy: 'John Smith',
-    createdAt: '2025-01-15'
-  },
-  {
-    id: '2',
-    name: 'Display Campaign - Fashion',
-    description: 'Google Ads display campaign for fashion brands',
-    defaultBudget: '750',
-    defaultLocations: 'United Kingdom, Australia',
-    defaultObjective: 'traffic',
-    // createdBy: 'Sarah Johnson',
-    createdAt: '2025-01-20'
-  },
-  {
-    id: '3',
-    name: 'Shopping Campaign - Home Decor',
-    description: 'Google Shopping ads for home decoration items',
-    defaultBudget: '500',
-    defaultLocations: 'Germany, France, Italy',
-    defaultObjective: 'conversions',
-    // createdBy: 'Mike Wilson',
-    createdAt: '2025-01-25'
-  },
- 
-];
-
 const TemplateManagement = () => {
-  const [templates, setTemplates] = useState<Template[]>(mockTemplates);
+  const [templates, setTemplates] = useState<Template[]>([]);
   const [currentView, setCurrentView] = useState<'list' | 'form'>('list');
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<null | string>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  const fetchTemplates = async () => {
+  const userInfo = JSON.parse(localStorage.getItem('googleUser') || '{}');
+  const selectedCustomer = localStorage.getItem('selectedCustomer');
+  const selectedSubAccount = localStorage.getItem('selectedSubAccount');
+
+  if (!selectedCustomer || !selectedSubAccount) {
+    console.log('No customer/sub-account selected');
+    return;
+  }
+
+  setLoading(true);
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:8000/campaign/list-templates?customer_id=${selectedSubAccount}&mcc_id=${selectedCustomer}`
+    );
+    const data = await response.json();
+    
+    // Transform API response to match UI while honoring backend casing
+    const transformedTemplates = data.templates?.map((template: any) => ({
+      id: template.id,
+      name: template.Template_name,
+      description: template.Ad_description || 'No description available',
+      defaultBudget: (template.Budget ?? 0).toString(),
+      defaultLocations: template.Target_location || 'Not specified',
+      defaultObjective: template.keywords || ''
+    })) || [];
+    
+    setTemplates(transformedTemplates);
+  } catch (error) {
+    console.error('Error fetching templates:', error);
+    setFeedback('Error loading templates');
+  } finally {
+    setLoading(false);
+  }
+};
+
+// Add this useEffect after existing ones
+useEffect(() => {
+  fetchTemplates();
+}, []); // Fetch when component mounts
+
+// Also refetch when account selection changes
+useEffect(() => {
+  const handleStorageChange = () => {
+    fetchTemplates();
+  };
+  
+  window.addEventListener('storage', handleStorageChange);
+  return () => window.removeEventListener('storage', handleStorageChange);
+}, []);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -83,13 +100,35 @@ const TemplateManagement = () => {
     });
     setCurrentView('form');
   };
+// removed duplicate handleFormSubmit (consolidated below)
 
-  const handleDelete = (templateId: string) => {
+
+const handleDelete = async (templateId: string, templateName: string) => {
+  const selectedCustomer = localStorage.getItem('selectedCustomer');
+  const selectedSubAccount = localStorage.getItem('selectedSubAccount');
+
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:8000/campaign/delete-templates/${encodeURIComponent(templateName)}?customer_id=${selectedSubAccount}&mcc_id=${selectedCustomer}`,
+      {
+        method: 'DELETE'
+      }
+    );
+
+    if (response.ok) {
     setTemplates(templates.filter(t => t.id !== templateId));
     setFeedback('Template deleted successfully!');
+    } else {
+      const errText = await response.text();
+      throw new Error(errText || 'Failed to delete template');
+    }
+  } catch (error) {
+    console.error('Error deleting template:', error);
+    setFeedback('Error deleting template');
+  }
+  
     setTimeout(() => setFeedback(null), 3000);
   };
-
   const handleAddNew = () => {
     setEditingTemplate(null);
     setFormData({
@@ -108,24 +147,42 @@ const TemplateManagement = () => {
     setLoading(true);
     setFeedback(null);
 
-    try {
-      await new Promise((res) => setTimeout(res, 1000));
-      
-      if (editingTemplate) {
-        // Update existing template
-        setTemplates(templates.map(t => 
-          t.id === editingTemplate.id 
-            ? { ...t, ...formData }
-            : t
-        ));
+  const selectedCustomer = localStorage.getItem('selectedCustomer');
+  const selectedSubAccount = localStorage.getItem('selectedSubAccount');
+
+  try {
+    if (editingTemplate) {
+      // Edit existing template - PATCH request
+      const response = await fetch(
+        `http://127.0.0.1:8000/campaign/edit-template/${encodeURIComponent(editingTemplate.name)}?customer_id=${selectedSubAccount}&mcc_id=${selectedCustomer}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            Template_name: formData.name,
+            Budget: parseInt(formData.defaultBudget),
+            Target_location: formData.defaultLocations,
+            keywords: formData.defaultObjective,
+            Ad_headline: formData.name,
+            Ad_description: formData.description
+          })
+        }
+      );
+
+      if (response.ok) {
         setFeedback('Template updated successfully!');
+        fetchTemplates(); // Refresh the list
       } else {
-        // Add new template
+        const errText = await response.text();
+        throw new Error(errText || 'Failed to update template');
+      }
+    } else {
+      // Create new template logic (existing code)
         const newTemplate: Template = {
           id: Date.now().toString(),
-          ...formData,
-          // createdBy: 'Current User',
-          createdAt: new Date().toISOString().split('T')[0]
+        ...formData
         };
         setTemplates([...templates, newTemplate]);
         setFeedback('Template created successfully!');
@@ -133,6 +190,7 @@ const TemplateManagement = () => {
       
       setCurrentView('list');
     } catch (error) {
+    console.error('Error:', error);
       setFeedback('Something went wrong. Try again.');
     } finally {
       setLoading(false);
@@ -143,95 +201,7 @@ const TemplateManagement = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  // Template List Component
-//   const TemplateList = () => (
-//     <div className="flex min-h-screen bg-gray-50">
-//       <Sidebar 
-//     isOpen={sidebarOpen} 
-//     onToggle={() => setSidebarOpen(!sidebarOpen)}
-//     onClose={() => setSidebarOpen(false)}
-//   />
-  
-//   {sidebarOpen && (
-//     <div 
-//       className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
-//       onClick={() => setSidebarOpen(false)}
-//     />
-//   )}
-//    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'md:ml-54' : 'md:ml-0'}`}>
-//     <div className="flex-1 transition-all duration-300">
-//   <div className="flex justify-center items-start min-h-screen pt-10 px-4">
-//       <div className="max-w-7xl mx-auto space-y-8">
-//       <Card className="shadow-md">
-//         <CardContent className="p-6 space-y-5">
-//           <div className="flex justify-between items-center">
-//             <h2 className="text-2xl font-semibold text-gray-800">Google Ads Templates</h2>
-//             <Link href="/template">
-//             <Button  className="flex items-center gap-2">
-//               <Plus size={16} />
-//               Create New Template
-//             </Button>
-//             </Link>
-//           </div>
 
-//           {/* Templates Grid */}
-//           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-//             {templates.map((template) => (
-//               <Card key={template.id} className="border border-gray-200 hover:shadow-md transition-shadow">
-//                 <CardContent className="p-4">
-//                   <div className="space-y-3">
-//                     <div>
-//                       <h3 className="font-semibold text-lg text-gray-800">{template.name}</h3>
-//                       <p className="text-sm text-gray-600 mt-1">{template.description}</p>
-//                     </div>
-                    
-//                     <div className="space-y-2 text-sm">
-//                       <div><span className="font-medium">Default Budget:</span> ${template.defaultBudget}</div>
-//                       <div><span className="font-medium">Target Locations:</span> {template.defaultLocations}</div>
-//                       <div><span className="font-medium">Campaign Objective:</span> {template.defaultObjective || 'Not specified'}</div>
-//                       {/* <div><span className="font-medium">Created by:</span> {template.createdBy}</div> */}
-//                       <div><span className="font-medium">Created on:</span> {template.createdAt}</div>
-//                     </div>
-
-//                     <div className="flex gap-2 pt-2">
-//                       <Button
-//                         onClick={() => handleEdit(template)}
-//                         variant="outline"
-//                         size="sm"
-//                         className="flex items-center gap-1"
-//                       >
-//                         <Edit size={14} />
-//                         Edit
-//                       </Button>
-//                       <Button
-//                         onClick={() => handleDelete(template.id)}
-//                         variant="outline"
-//                         size="sm"
-//                         className="flex items-center gap-1 text-red-600 hover:text-red-700"
-//                       >
-//                         <Trash2 size={14} />
-//                         Delete
-//                       </Button>
-//                     </div>
-//                   </div>
-//                 </CardContent>
-//               </Card>
-//             ))}
-//           </div>
-
-//           {templates.length === 0 && (
-//             <div className="text-center py-8 text-gray-500">
-//               No Google Ads templates found. Create your first template to get started!
-//             </div>
-//           )}
-//         </CardContent>
-//       </Card>
-//     </div>
-//    </div>
-//    </div>
-//    </div>
-// </div>
-//   );
 
 const TemplateList = () => (
   <div className="flex min-h-screen bg-white">
@@ -247,7 +217,17 @@ const TemplateList = () => (
         onClick={() => setSidebarOpen(false)}
       />
     )}
+    {loading && (
+  <div className="text-center py-8 text-gray-500">
+    Loading templates...
+  </div>
+    )}
     
+{!loading && templates.length === 0 && (
+  <div className="text-center py-8 text-gray-500">
+    No Google Ads templates found. Create your first template to get started!
+  </div>
+)}
     {/* COPY THE EXACT STRUCTURE FROM YOUR TEMPLATE FORM */}
     <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'md:ml-54' : 'md:ml-0'}`}>
       <div className="flex justify-center items-start min-h-screen pt-10 px-4">
@@ -279,7 +259,6 @@ const TemplateList = () => (
                           <div><span className="font-medium">Default Budget:</span> ${template.defaultBudget}</div>
                           <div><span className="font-medium">Target Locations:</span> {template.defaultLocations}</div>
                           <div><span className="font-medium">Campaign Objective:</span> {template.defaultObjective || 'Not specified'}</div>
-                          <div><span className="font-medium">Created on:</span> {template.createdAt}</div>
                         </div>
 
                         <div className="flex gap-2 pt-2">
@@ -293,7 +272,7 @@ const TemplateList = () => (
                             Edit
                           </Button>
                           <Button
-                            onClick={() => handleDelete(template.id)}
+  onClick={() => handleDelete(template.id, template.name)}
                             variant="outline"
                             size="sm"
                             className="flex items-center gap-1 text-red-600 hover:text-red-700 border-red-200 bg-white hover:bg-red-50"

@@ -556,7 +556,27 @@ const Sidebar: React.FC<SidebarProps> = ({
     try {
       const res = await fetch(`http://127.0.0.1:8000/ads/accounts?email=${userInfo.email}`);
       const data = await res.json();
-      setCustomerIds(data.accounts || []);
+
+      // If backend returns user details, persist for consistency
+      if (data?.user && (!localStorage.getItem('googleUser'))) {
+        try {
+          const { id, name } = data.user;
+          localStorage.setItem('googleUser', JSON.stringify({ email: userInfo.email, name, user_id: id }));
+        } catch {}
+      }
+
+      // Normalize accounts array into [string]
+      const normalizedAccounts: string[] = Array.isArray(data?.accounts)
+        ? (data.accounts as any[])
+            .map((a) => {
+              if (typeof a === 'string') return a;
+              if (a && typeof a === 'object') return a.customer_id || a.id || '';
+              return '';
+            })
+            .filter((v) => Boolean(v))
+        : [];
+
+      setCustomerIds(normalizedAccounts);
     } catch (error) {
       console.error('Error fetching customer IDs:', error);
     } finally {
@@ -571,6 +591,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     try {
       const res = await fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${userInfo.email}&mcc_id=${selectedCustomer}`);
       const data = await res.json();
+      // Keep original behavior: backend response unchanged for this API
       setSubAccounts(data.accounts || []);
     } catch (error) {
       console.error('Error fetching sub accounts:', error);

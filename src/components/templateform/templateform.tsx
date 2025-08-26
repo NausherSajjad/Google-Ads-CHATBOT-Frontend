@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
-import { saveTemplate } from '@/lib/api';
+// direct API integration without using lib/api
 
 type FieldType = 'text' | 'number' | 'textarea';
 
@@ -43,6 +43,7 @@ const  TemplateForm=() =>{
     try {
       setSubmitting(true);
       const user = JSON.parse(localStorage.getItem('googleUser') || '{}');
+      const BASE_URL = 'http://127.0.0.1:8000';
       const payload = {
         Template_name: formData['templateName'] || '', 
         Budget: Number(formData['budget'] || 0),
@@ -52,23 +53,56 @@ const  TemplateForm=() =>{
         Ad_description: formData['description'] || '',
         user_id: user?.user_id || '',
       };
-      const res = await saveTemplate(payload);
-      setMessage(res.message || 'Template saved successfully');
+      // basic validation: non-empty name uniqueness client-side cache
+      const usedTemplates = JSON.parse(localStorage.getItem('usedTemplateNames') || '[]') as string[];
+      if (!payload.Template_name) {
+        setMessageType('error');
+        setMessage('Template name is required');
+        return;
+      }
+      if (usedTemplates.includes(payload.Template_name)) {
+        setMessageType('error');
+        setMessage('Template name already exists. Please enter a new name.');
+        return;
+      }
+      const res = await fetch(`${BASE_URL}/campaign/save-template`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        let msg = 'Failed to save template';
+        try {
+          const data = JSON.parse(errText);
+          if (data.detail) {
+            if (typeof data.detail === 'string') {
+              msg = data.detail;
+            } else if (Array.isArray(data.detail)) {
+              msg = data.detail.map((d:any)=>d.msg || '').filter(Boolean).join(', ');
+            }
+          }
+          if (data.message) msg = data.message;
+        } catch {}
+        // If backend indicates duplicate name, show the exact message
+        if (/already exists/i.test(msg)) {
+          msg = 'Template name already exists. Please enter a new name.';
+        }
+        setMessageType('error');
+        setMessage(msg);
+        return;
+      }
+      const data = await res.json();
+      setMessage(data.message || 'Template saved successfully');
       setMessageType('success');
       // Clear form on success
       setFormData({});
+      localStorage.setItem('usedTemplateNames', JSON.stringify(Array.from(new Set([...usedTemplates, payload.Template_name]))));
     } catch (err: any) {
       console.error('Save template error:', err);
       // Better error parsing
       let errorMessage = 'Failed to save template';
-      try {
-        const errorData = JSON.parse(err.message);
-        if (errorData.detail && Array.isArray(errorData.detail)) {
-          errorMessage = errorData.detail.map((d: any) => `${d.loc?.join('.')} ${d.msg}`).join(', ');
-        }
-      } catch {
-        errorMessage = err?.message || errorMessage;
-      }
+      errorMessage = err?.message || errorMessage;
       setMessage(errorMessage);
       setMessageType('error');
     } finally {
