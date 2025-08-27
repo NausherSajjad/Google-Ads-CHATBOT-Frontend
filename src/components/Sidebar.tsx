@@ -374,7 +374,8 @@
 
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { 
   Home, 
   FileText, 
@@ -432,6 +433,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSettingsClick
 }) => {
   const [isMobile, setIsMobile] = useState(false);
+  const pathname = usePathname();
   const [activeItem, setActiveItem] = useState('home');
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -458,47 +460,29 @@ const Sidebar: React.FC<SidebarProps> = ({
     return 'home';
   };
 
-  // Set active item based on current route on component mount
+  // Update active item when the route changes
   useEffect(() => {
-    const currentPath = window.location.pathname;
-    const activeId = getActiveItemFromPath(currentPath);
-    setActiveItem(activeId);
-  }, []);
+    if (!pathname) return;
+    setActiveItem(getActiveItemFromPath(pathname));
+  }, [pathname]);
 
-  const handleItemClick = (itemId: string, path?: string) => {
+  const handleItemClick = (itemId: string) => {
     setActiveItem(itemId);
-    
-    if (path) {
-      router.push(path);
-    } else {
-      switch (itemId) {
-        case 'home':
-          router.push('/dashboard');
-          break;
-        case 'create-template':
-          router.push('/template');
-          break;
-        case 'bulk-campaign':
-          router.push('/bulk-campaign');
-          break;
-        case 'performance-dashboard':
-          router.push('/performance-dashboard');
-          break;
-        case 'template-management':
-          router.push('/template-management');
-          break;
-        case 'settings':
-          router.push('/settings');
-          break;
-        default:
-          console.log('Navigation for', itemId, 'not implemented yet');
-      }
-    }
-    
     if (isMobile && onClose) {
       onClose();
     }
   };
+
+  // Prefetch common routes for faster transitions
+  useEffect(() => {
+    try {
+      router.prefetch('/dashboard');
+      router.prefetch('/template');
+      router.prefetch('/bulk-campaign');
+      router.prefetch('/performance-dashboard');
+      router.prefetch('/template-management');
+    } catch {}
+  }, [router]);
 
   // Load user data and existing selections
   // Capture OAuth query params (if backend redirected with them) before reading localStorage
@@ -565,7 +549,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         } catch {}
       }
 
-      // Normalize accounts array into [string]
+    
       const normalizedAccounts: string[] = Array.isArray(data?.accounts)
         ? (data.accounts as any[])
             .map((a) => {
@@ -656,31 +640,36 @@ const Sidebar: React.FC<SidebarProps> = ({
       id: 'home',
       title: 'Home',
       icon: Home,
-      onClick: () => handleItemClick('home', '/dashboard')
+      onClick: () => handleItemClick('home'),
+      path: '/dashboard'
     },
     {
       id: 'templates',
       title: 'Create Template',
       icon: FileText,
-      onClick: () => handleItemClick('templates', '/template')
+      onClick: () => handleItemClick('templates'),
+      path: '/template'
     },
     {
       id: 'bulk-campaign',
       title: 'Bulk Campaign',
       icon: Zap,
-      onClick: () => handleItemClick('bulk-campaign', '/bulk-campaign')
+      onClick: () => handleItemClick('bulk-campaign'),
+      path: '/bulk-campaign'
     },
     {
       id: 'performance-dashboard',
       title: 'Performance Dashboard',
       icon: BarChart3,
-      onClick: () => handleItemClick('performance-dashboard', '/performance-dashboard')
+      onClick: () => handleItemClick('performance-dashboard'),
+      path: '/performance-dashboard'
     },
     {
       id: 'template-management',
       title: 'Template Management',
       icon: FolderOpen,
-      onClick: () => handleItemClick('template-management', '/template-management')
+      onClick: () => handleItemClick('template-management'),
+      path: '/template-management'
     }
   ];
 
@@ -745,15 +734,11 @@ const Sidebar: React.FC<SidebarProps> = ({
               
               return (
                 <li key={item.id}>
-                  <button
-                    onClick={item.onClick}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+                  <Link href={item.path || '#'} prefetch onClick={item.onClick} className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                       isActive 
                         ? 'bg-blue-50 text-blue-700 border border-blue-200' 
                         : 'text-gray-700 hover:bg-gray-50'
-                    }`}
-                    title={!isOpen ? item.title : undefined}
-                  >
+                    }`} title={!isOpen ? item.title : undefined}>
                     <div className="flex items-center space-x-3">
                       <Icon 
                         size={18} 
@@ -772,7 +757,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         {item.count}
                       </span>
                     )}
-                  </button>
+                  </Link>
                 </li>
               );
             })}

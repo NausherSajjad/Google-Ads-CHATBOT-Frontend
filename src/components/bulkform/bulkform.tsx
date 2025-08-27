@@ -36,9 +36,26 @@ const BulkCampaignForm = () => {
         setFeedback('Budget per campaign must be greater than 0.');
         return;
       }
+      // normalize YYYYMMDD strings and check against today
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const todayStr = `${yyyy}${mm}${dd}`;
+
       if (endDate < startDate) {
         setFeedbackType('error');
         setFeedback('End date must be on or after start date.');
+        return;
+      }
+      if (startDate < todayStr) {
+        setFeedbackType('error');
+        setFeedback('Start date cannot be in the past.');
+        return;
+      }
+      if (endDate < todayStr) {
+        setFeedbackType('error');
+        setFeedback('End date cannot be in the past.');
         return;
       }
       // uniqueness check (client-side cache)
@@ -75,6 +92,10 @@ const BulkCampaignForm = () => {
         try {
           const data = JSON.parse(errText);
           msg = data.detail || msg;
+          // Friendly mapping for Google Ads date errors
+          if (typeof msg === 'string' && /past/i.test(msg)) {
+            msg = 'Start/end date cannot be in the past. Please pick future dates.';
+          }
         } catch {}
         setFeedbackType('error');
         setFeedback(msg);
@@ -84,8 +105,7 @@ const BulkCampaignForm = () => {
       setFeedbackType('success');
       // Show the exact message returned by backend (e.g., "5 campaigns created successfully")
       setFeedback(data.message);
-      // store used campaign name to reduce duplicate attempts
-      localStorage.setItem('usedCampaignNames', JSON.stringify(Array.from(new Set([...used, campaignName]))));
+      // optionally keep a recent name list if needed (removed to avoid blocking legitimate retries)
       // optionally clear form
       // setCampaignName("");
     } catch (error) {
@@ -163,7 +183,7 @@ const BulkCampaignForm = () => {
 
             {/* Start Date */}
             <div>
-              <Label htmlFor="startDate" className="text-gray-800">Start Date (YYYYMMDD)</Label>
+              <Label htmlFor="startDate" className="text-gray-800">Start Date (YYYY-MM-DD)</Label>
               <Input
                 id="startDate"
                 type="text"
@@ -177,7 +197,7 @@ const BulkCampaignForm = () => {
 
             {/* End Date */}
             <div>
-              <Label htmlFor="endDate" className="text-gray-800">End Date (YYYYMMDD)</Label>
+              <Label htmlFor="endDate" className="text-gray-800">End Date (YYYY-MM-DD)</Label>
               <Input
                 id="endDate"
                 type="text"

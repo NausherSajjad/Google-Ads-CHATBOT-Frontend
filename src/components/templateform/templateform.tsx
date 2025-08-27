@@ -44,6 +44,8 @@ const  TemplateForm=() =>{
       setSubmitting(true);
       const user = JSON.parse(localStorage.getItem('googleUser') || '{}');
       const BASE_URL = 'http://127.0.0.1:8000';
+      const mccId = localStorage.getItem('selectedCustomer') || '';
+      const customerId = localStorage.getItem('selectedSubAccount') || '';
       const payload = {
         Template_name: formData['templateName'] || '', 
         Budget: Number(formData['budget'] || 0),
@@ -53,19 +55,21 @@ const  TemplateForm=() =>{
         Ad_description: formData['description'] || '',
         user_id: user?.user_id || '',
       };
-      // basic validation: non-empty name uniqueness client-side cache
-      const usedTemplates = JSON.parse(localStorage.getItem('usedTemplateNames') || '[]') as string[];
+      // basic validation: non-empty name; do not block by client cache (backend enforces uniqueness)
+      const usedTemplates: string[] = [];
       if (!payload.Template_name) {
         setMessageType('error');
         setMessage('Template name is required');
         return;
       }
-      if (usedTemplates.includes(payload.Template_name)) {
+      // allow same name after backend delete (no client-side block)
+      if (!mccId || !customerId) {
         setMessageType('error');
-        setMessage('Template name already exists. Please enter a new name.');
+        setMessage('Please select MCC and Customer account from the sidebar first.');
         return;
       }
-      const res = await fetch(`${BASE_URL}/campaign/save-template`, {
+      const url = `${BASE_URL}/campaign/save-template?customer_id=${encodeURIComponent(customerId)}&mcc_id=${encodeURIComponent(mccId)}`;
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -79,7 +83,14 @@ const  TemplateForm=() =>{
             if (typeof data.detail === 'string') {
               msg = data.detail;
             } else if (Array.isArray(data.detail)) {
-              msg = data.detail.map((d:any)=>d.msg || '').filter(Boolean).join(', ');
+              // Include which fields failed validation (Pydantic 422)
+              msg = data.detail
+                .map((d: any) => {
+                  const path = Array.isArray(d.loc) ? d.loc.filter((p:any)=>p!== 'body').join('.') : '';
+                  return path ? `${path}: ${d.msg}` : (d.msg || '');
+                })
+                .filter(Boolean)
+                .join(', ');
             }
           }
           if (data.message) msg = data.message;
@@ -97,7 +108,7 @@ const  TemplateForm=() =>{
       setMessageType('success');
       // Clear form on success
       setFormData({});
-      localStorage.setItem('usedTemplateNames', JSON.stringify(Array.from(new Set([...usedTemplates, payload.Template_name]))));
+      // do not cache used template names to avoid blocking re-creation after delete
     } catch (err: any) {
       console.error('Save template error:', err);
       // Better error parsing

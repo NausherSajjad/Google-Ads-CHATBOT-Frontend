@@ -27,7 +27,10 @@ const TemplateManagement = () => {
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<null | string>(null);
+  const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [idsAvailable, setIdsAvailable] = useState<boolean>(false);
+  const [initialLoading, setInitialLoading] = useState<boolean>(true);
 
   const fetchTemplates = async () => {
   const userInfo = JSON.parse(localStorage.getItem('googleUser') || '{}');
@@ -67,8 +70,18 @@ const TemplateManagement = () => {
 
 // Add this useEffect after existing ones
 useEffect(() => {
-  fetchTemplates();
-}, []); // Fetch when component mounts
+  // Determine if IDs are present; show loader first
+  const selectedCustomer = localStorage.getItem('selectedCustomer');
+  const selectedSubAccount = localStorage.getItem('selectedSubAccount');
+  const hasIds = Boolean(selectedCustomer && selectedSubAccount);
+  setIdsAvailable(hasIds);
+  if (hasIds) {
+    // Trigger fetch; loading state inside list will handle its spinner
+    fetchTemplates().finally(() => setInitialLoading(false));
+  } else {
+    setInitialLoading(false);
+  }
+}, []);
 
 // Also refetch when account selection changes
 useEffect(() => {
@@ -109,7 +122,7 @@ const handleDelete = async (templateId: string, templateName: string) => {
 
   try {
     const response = await fetch(
-      `http://127.0.0.1:8000/campaign/delete-templates/${encodeURIComponent(templateName)}?customer_id=${selectedSubAccount}&mcc_id=${selectedCustomer}`,
+      `http://127.0.0.1:8000/campaign/delete_templates/${encodeURIComponent(templateName)}?customer_id=${selectedSubAccount}&mcc_id=${selectedCustomer}`,
       {
         method: 'DELETE'
       }
@@ -118,6 +131,7 @@ const handleDelete = async (templateId: string, templateName: string) => {
     if (response.ok) {
     setTemplates(templates.filter(t => t.id !== templateId));
     setFeedback('Template deleted successfully!');
+    setFeedbackType('success');
     } else {
       const errText = await response.text();
       throw new Error(errText || 'Failed to delete template');
@@ -125,6 +139,7 @@ const handleDelete = async (templateId: string, templateName: string) => {
   } catch (error) {
     console.error('Error deleting template:', error);
     setFeedback('Error deleting template');
+    setFeedbackType('error');
   }
   
     setTimeout(() => setFeedback(null), 3000);
@@ -173,6 +188,7 @@ const handleDelete = async (templateId: string, templateName: string) => {
 
       if (response.ok) {
         setFeedback('Template updated successfully!');
+        setFeedbackType('success');
         fetchTemplates(); // Refresh the list
       } else {
         const errText = await response.text();
@@ -186,12 +202,14 @@ const handleDelete = async (templateId: string, templateName: string) => {
         };
         setTemplates([...templates, newTemplate]);
         setFeedback('Template created successfully!');
+        setFeedbackType('success');
       }
       
       setCurrentView('list');
     } catch (error) {
     console.error('Error:', error);
       setFeedback('Something went wrong. Try again.');
+      setFeedbackType('error');
     } finally {
       setLoading(false);
     }
@@ -406,11 +424,23 @@ const TemplateList = () => (
    
   );
 
+  if (initialLoading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white py-8">
       {/* Feedback Message */}
       {feedback && (
-        <div className="fixed top-4 right-4 bg-green-50 border border-green-200 text-green-600 px-4 py-2 rounded-md shadow-md z-50">
+        <div className={`fixed top-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-md shadow-md z-50 border ${
+          feedbackType === 'success' 
+            ? 'bg-green-50 border-green-200 text-green-700' 
+            : 'bg-red-50 border-red-200 text-red-700'
+        }`}>
           {feedback}
         </div>
       )}
