@@ -445,10 +445,11 @@ const PerformanceDashboard = () => {
   const [trendSeries, setTrendSeries] = useState<Array<{ time: string; dateLabel: string; clicks: number; cost: number }>>([]);
   const streamCleanupRef = useRef<null | (() => void)>(null);
 
+
   // resolve defaults from localStorage
   useEffect(() => {
-    const current = localStorage.getItem('selectedSubAccount') || "";
-    setAccount(current);
+   const current = localStorage.getItem('selectedSubAccount') || "";
+  setAccount(current);
 
     // fetch other managed accounts under current MCC
     const email = JSON.parse(localStorage.getItem('googleUser') || '{}')?.email;
@@ -475,7 +476,7 @@ const PerformanceDashboard = () => {
   };
 
   const formatDateLabel = (ts: string): string => {
-    // ts like "2025-08-27 17:22:51" → "Aug 27"
+   
     const safe = ts.replace(' ', 'T');
     const d = new Date(safe);
     if (isNaN(d.getTime())) return ts;
@@ -585,7 +586,7 @@ const PerformanceDashboard = () => {
       onClick={() => setSidebarOpen(false)}
     />
   )}
-      {/* <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-54' : 'ml-0'}`}> */}
+     
       <div className="flex-1 transition-all duration-300">
   <div className="flex justify-center items-start min-h-screen pt-10 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
