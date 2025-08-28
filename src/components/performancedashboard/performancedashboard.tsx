@@ -493,6 +493,7 @@ const PerformanceDashboard = () => {
       customerId,
       campaignName: campaign,
       onMessage: (data) => {
+         console.log("Live performance update:", data);
         setLiveTotals(data.totals);
         setLiveCampaigns(data.campaigns || []);
         setTrendSeries(prev => [...prev, { time: data.timestamp, dateLabel: formatDateLabel(data.timestamp), clicks: parseNumber(data.totals.clicks), cost: parseNumber(data.totals.cost) }].slice(-200));
@@ -597,7 +598,7 @@ const PerformanceDashboard = () => {
             <h1 className="text-3xl font-bold text-gray-900">Google Ads Dashboard</h1>
             <p className="text-gray-600 mt-1">Monitor and manage your campaigns across all accounts</p>
           </div>
-          <div className="flex items-center gap-3">
+          {/* <div className="flex items-center gap-3">
             <span className="text-sm text-gray-500">Last updated: 2 minutes ago</span>
             <Button 
               onClick={handleRefresh} 
@@ -608,7 +609,7 @@ const PerformanceDashboard = () => {
               <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-          </div>
+          </div> */}
         </div>
 
         {/* Filters */}
