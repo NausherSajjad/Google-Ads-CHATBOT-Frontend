@@ -145,3 +145,72 @@ export async function getBudgets(): Promise<BudgetsResponse> {
 	}
 	return res.json();
 }
+
+// Live Performance SSE types and helper
+export interface LivePerformanceTotals {
+    clicks: string;
+    impressions: string;
+    cost: string;
+    conversions: string;
+    ctr: string;
+    avg_cpc: string;
+    cost_per_conversion: string;
+}
+
+export interface LivePerformanceCampaignRow {
+    id: number;
+    name: string;
+    clicks: string;
+    impressions: string;
+    cost: string;
+    conversions: string;
+    ctr: string;
+    avg_cpc: string;
+    cost_per_conversion: string;
+}
+
+export interface LivePerformanceEvent {
+    campaign_name: string; // specific name or "ALL_CAMPAIGNS"
+    totals: LivePerformanceTotals;
+    campaigns: LivePerformanceCampaignRow[];
+    timestamp: string; // "YYYY-MM-DD HH:mm:ss"
+}
+
+export interface OpenLivePerformanceParams {
+    mccId: string;
+    customerId: string;
+    campaignName?: string;
+    onMessage: (data: LivePerformanceEvent) => void;
+    onError?: (error: any) => void;
+}
+
+/**
+ * Opens a Server-Sent Events stream to live performance endpoint.
+ * Returns a cleanup function to close the stream.
+ */
+export function openLivePerformanceStream(params: OpenLivePerformanceParams) {
+    const { mccId, customerId, campaignName, onMessage, onError } = params;
+    const url = new URL(`${BASE_URL}/campaign/live_performance`);
+    url.searchParams.set('mcc_id', mccId);
+    url.searchParams.set('customer_id', customerId);
+    if (campaignName && campaignName.trim().length > 0) {
+        url.searchParams.set('campaign_name', campaignName.trim());
+    }
+
+    const es = new EventSource(url.toString());
+    es.onmessage = (evt) => {
+        try {
+            const data: LivePerformanceEvent = JSON.parse(evt.data);
+            onMessage(data);
+        } catch (e) {
+            onError?.(e);
+        }
+    };
+    es.onerror = (err) => {
+        onError?.(err);
+    };
+
+    return () => {
+        es.close();
+    };
+}

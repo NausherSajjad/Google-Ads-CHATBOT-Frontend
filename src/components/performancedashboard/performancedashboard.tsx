@@ -421,46 +421,98 @@
 // export default PerformanceDashboard;
 
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RefreshCw, TrendingUp, TrendingDown, Eye, MousePointer, DollarSign, Target, Calendar, Filter } from "lucide-react";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import Sidebar from "@/components/Sidebar"
+import { openLivePerformanceStream, LivePerformanceEvent } from "@/lib/api";
 const PerformanceDashboard = () => {
+  // filters/state
   const [dateRange, setDateRange] = useState("");
   const [account, setAccount] = useState("");
-  const [campaignType, setCampaignType] = useState("");
+  const [campaignName, setCampaignName] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(true);
+  // managed accounts for selector (excluding current)
+  const [managedAccounts, setManagedAccounts] = useState<Array<{ customer_id: string; name?: string }>>([]);
+  // live data from stream
+  const [liveTotals, setLiveTotals] = useState<LivePerformanceEvent["totals"] | null>(null);
+  const [liveCampaigns, setLiveCampaigns] = useState<LivePerformanceEvent["campaigns"]>([]);
+  const [trendSeries, setTrendSeries] = useState<Array<{ time: string; dateLabel: string; clicks: number; cost: number }>>([]);
+  const streamCleanupRef = useRef<null | (() => void)>(null);
 
-  // Sample data for charts
-  const performanceData = [
-    { name: 'Mon', clicks: 120, impressions: 2400, spend: 850 },
-    { name: 'Tue', clicks: 150, impressions: 2800, spend: 920 },
-    { name: 'Wed', clicks: 180, impressions: 3200, spend: 1100 },
-    { name: 'Thu', clicks: 140, impressions: 2600, spend: 980 },
-    { name: 'Fri', clicks: 200, impressions: 3800, spend: 1250 },
-    { name: 'Sat', clicks: 160, impressions: 3000, spend: 1050 },
-    { name: 'Sun', clicks: 130, impressions: 2400, spend: 890 },
-  ];
 
-  const accountData = [
-    { name: 'Account A', value: 35, color: '#3b82f6' },
-    { name: 'Account B', value: 25, color: '#10b981' },
-    { name: 'Account C', value: 20, color: '#f59e0b' },
-    { name: 'Account D', value: 15, color: '#ef4444' },
-    { name: 'Account E', value: 5, color: '#8b5cf6' },
-  ];
+  // resolve defaults from localStorage
+  useEffect(() => {
+   const current = localStorage.getItem('selectedSubAccount') || "";
+  setAccount(current);
 
-  const campaignPerformance = [
-    { campaign: 'Real Estate Singapore CBD', clicks: 245, impressions: 4200, ctr: '5.8%', cpc: '$0.65', spend: '$159.25', conversions: 12, status: 'active' },
-    { campaign: 'Property Investment SG', clicks: 180, impressions: 3800, ctr: '4.7%', cpc: '$0.72', spend: '$129.60', conversions: 8, status: 'active' },
-    { campaign: 'Luxury Condos Singapore', clicks: 120, impressions: 2900, ctr: '4.1%', cpc: '$0.85', spend: '$102.00', conversions: 5, status: 'paused' },
-    { campaign: 'HDB Resale Market', clicks: 95, impressions: 2100, ctr: '4.5%', cpc: '$0.58', spend: '$55.10', conversions: 3, status: 'active' },
-  ];
+    // fetch other managed accounts under current MCC
+    const email = JSON.parse(localStorage.getItem('googleUser') || '{}')?.email;
+    const mccId = localStorage.getItem('selectedCustomer');
+    if (!email || !mccId) return;
+    fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${encodeURIComponent(email)}&mcc_id=${encodeURIComponent(mccId)}`)
+      .then(r => r.json())
+      .then(data => {
+        const list: Array<{ customer_id: string; name?: string }> = data.accounts || [];
+        const filtered = list.filter((a: any) => (a?.customer_id || '').replace('customers/', '') !== current);
+        setManagedAccounts(filtered.map((a: any) => ({ customer_id: (a?.customer_id || '').replace('customers/', ''), name: a?.name })));
+      })
+      .catch(() => {});
+  }, []);
+
+  // helper to parse formatted strings like "2.22K", "$1.09K", "16.5%"
+  const parseNumber = (val: string): number => {
+    if (!val) return 0;
+    const v = String(val).trim().replace(/[$,%]/g, '');
+    const isK = /k$/i.test(v);
+    const base = parseFloat(v.replace(/k$/i, ''));
+    if (isNaN(base)) return 0;
+    return isK ? base * 1000 : base;
+  };
+
+  const formatDateLabel = (ts: string): string => {
+   
+    const safe = ts.replace(' ', 'T');
+    const d = new Date(safe);
+    if (isNaN(d.getTime())) return ts;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  // open/replace SSE stream
+  const openStream = (mccId: string, customerId: string, campaign?: string) => {
+    streamCleanupRef.current?.();
+    setLiveCampaigns([]);
+    setLiveTotals(null);
+    const cleanup = openLivePerformanceStream({
+      mccId,
+      customerId,
+      campaignName: campaign,
+      onMessage: (data) => {
+        setLiveTotals(data.totals);
+        setLiveCampaigns(data.campaigns || []);
+        setTrendSeries(prev => [...prev, { time: data.timestamp, dateLabel: formatDateLabel(data.timestamp), clicks: parseNumber(data.totals.clicks), cost: parseNumber(data.totals.cost) }].slice(-200));
+      },
+      onError: () => {}
+    });
+    streamCleanupRef.current = cleanup;
+  };
+
+  // manage stream lifecycle
+  useEffect(() => {
+    const mccId = localStorage.getItem('selectedCustomer') || '';
+    const customerId = account || localStorage.getItem('selectedSubAccount') || '';
+    if (!mccId || !customerId) return;
+    openStream(mccId, customerId, campaignName.trim() ? campaignName : undefined);
+    return () => {
+      streamCleanupRef.current?.();
+    };
+    // re-open when account or campaign changes
+  }, [account, campaignName]);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -469,62 +521,56 @@ const PerformanceDashboard = () => {
     }, 2000);
   };
 
-  const metrics = [
-    { 
-      label: "Total Impressions", 
-      value: "24,850", 
-      change: "+12.5%", 
-      trend: "up", 
-      icon: Eye,
-      color: "text-blue-600",
-      bgColor: "bg-blue-50"
-    },
-    { 
-      label: "Total Clicks", 
-      value: "1,285", 
-      change: "+8.3%", 
-      trend: "up", 
-      icon: MousePointer,
-      color: "text-green-600",
-      bgColor: "bg-green-50"
-    },
-    { 
-      label: "Average CTR", 
-      value: "5.2%", 
-      change: "-2.1%", 
-      trend: "down", 
-      icon: Target,
-      color: "text-orange-600",
-      bgColor: "bg-orange-50"
-    },
-    // { 
-    //   label: "Total Spend", 
-    //   value: "$2,485", 
-    //   change: "+15.7%", 
-    //   trend: "up", 
-    //   icon: DollarSign,
-    //   color: "text-purple-600",
-    //   bgColor: "bg-purple-50"
-    // },
-    { 
-      label: "Conversions", 
-      value: "128", 
-      change: "+22.4%", 
-      trend: "up", 
-      icon: TrendingUp,
-      color: "text-emerald-600",
-      bgColor: "bg-emerald-50"
-    },
-    { 
-      label: "Average CPC", 
-      value: "$0.68", 
-      change: "+5.2%", 
-      trend: "up", 
-      icon: DollarSign,
-      color: "text-red-600",
-      bgColor: "bg-red-50"
-    },
-  ];
+  const metrics = useMemo(() => {
+    const t = liveTotals;
+    return [
+      { 
+        label: "Total Impressions", 
+        value: t?.impressions || "0", 
+        change: "+12.5%", 
+        trend: "up", 
+        icon: Eye,
+        color: "text-blue-600",
+        bgColor: "bg-blue-50"
+      },
+      { 
+        label: "Total Clicks", 
+        value: t?.clicks || "0", 
+        change: "+8.3%", 
+        trend: "up", 
+        icon: MousePointer,
+        color: "text-green-600",
+        bgColor: "bg-green-50"
+      },
+      { 
+        label: "Average CTR", 
+        value: t?.ctr || "0%", 
+        change: "-2.1%", 
+        trend: "down", 
+        icon: Target,
+        color: "text-orange-600",
+        bgColor: "bg-orange-50"
+      },
+      { 
+        label: "Conversions", 
+        value: t?.conversions || "0", 
+        change: "+22.4%", 
+        trend: "up", 
+        icon: TrendingUp,
+        color: "text-emerald-600",
+        bgColor: "bg-emerald-50"
+      },
+      { 
+        label: "Average CPC", 
+        value: t?.avg_cpc || "$0.00", 
+        change: "+5.2%", 
+        trend: "up", 
+        icon: DollarSign,
+        color: "text-red-600",
+        bgColor: "bg-red-50"
+      },
+    ];
+  }, [liveTotals]);
 
   return (
     <div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 ">
@@ -540,7 +586,7 @@ const PerformanceDashboard = () => {
       onClick={() => setSidebarOpen(false)}
     />
   )}
-      {/* <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-54' : 'ml-0'}`}> */}
+     
       <div className="flex-1 transition-all duration-300">
   <div className="flex justify-center items-start min-h-screen pt-10 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -573,7 +619,8 @@ const PerformanceDashboard = () => {
               <h3 className="font-semibold text-gray-900">Filters & Controls</h3>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="relative">
+              {/* Date range temporarily hidden per requirements */}
+              {/* <div className="relative">
                 <Calendar className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
                 <Input 
                   type="text" 
@@ -582,31 +629,26 @@ const PerformanceDashboard = () => {
                   onChange={(e) => setDateRange(e.target.value)}
                   className="pl-10 border-gray-200 focus:border-blue-400 focus:ring-blue-400"
                 />
-              </div>
+              </div> */}
               
               <Select onValueChange={setAccount}>
                 <SelectTrigger className="border-gray-200 focus:border-blue-400 focus:ring-blue-400">
                   <SelectValue placeholder="Filter by account" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Accounts</SelectItem>
-                  <SelectItem value="account1">Real Estate Pro SG</SelectItem>
-                  <SelectItem value="account2">Property Masters</SelectItem>
-                  <SelectItem value="account3">Singapore Homes Ltd</SelectItem>
+                  {account && (<SelectItem value={account}>{account}</SelectItem>)}
+                  {managedAccounts.map(a => (
+                    <SelectItem key={a.customer_id} value={a.customer_id}>{a.name || a.customer_id}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-
-              <Select onValueChange={setCampaignType}>
-                <SelectTrigger className="border-gray-200 focus:border-blue-400 focus:ring-blue-400">
-                  <SelectValue placeholder="Campaign type" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Campaigns</SelectItem>
-                  <SelectItem value="search">Search Campaigns</SelectItem>
-                  <SelectItem value="display">Display Campaigns</SelectItem>
-                  <SelectItem value="shopping">Shopping Campaigns</SelectItem>
-                </SelectContent>
-              </Select>
+              <Input 
+                type="text" 
+                placeholder="Campaign name (optional)" 
+                value={campaignName}
+                onChange={(e) => setCampaignName(e.target.value)}
+                className="border-gray-200 focus:border-blue-400 focus:ring-blue-400"
+              />
 
               <Button className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white">
                 Apply Filters
@@ -656,9 +698,9 @@ const PerformanceDashboard = () => {
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={performanceData}>
+                <LineChart data={trendSeries}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                  <XAxis dataKey="name" stroke="#6b7280" />
+                  <XAxis dataKey="dateLabel" stroke="#6b7280" />
                   <YAxis stroke="#6b7280" />
                   <Tooltip 
                     contentStyle={{ 
@@ -669,7 +711,7 @@ const PerformanceDashboard = () => {
                     }} 
                   />
                   <Line type="monotone" dataKey="clicks" stroke="#3b82f6" strokeWidth={3} dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }} />
-                  <Line type="monotone" dataKey="spend" stroke="#10b981" strokeWidth={3} dot={{ fill: '#10b981', strokeWidth: 2, r: 4 }} />
+                  <Line type="monotone" dataKey="cost" stroke="#10b981" strokeWidth={3} dot={{ fill: '#10b981', strokeWidth: 2, r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </CardContent>
@@ -703,7 +745,8 @@ const PerformanceDashboard = () => {
           </Card> */}
         </div>
 
-        {/* Campaign Performance Table */}
+        {/* Campaign Performance Table */
+        }
         <Card className="shadow-sm border-0 bg-white/80 backdrop-blur-sm">
           <CardHeader>
             <CardTitle className="text-lg font-semibold text-gray-900">Campaign Performance</CardTitle>
@@ -724,26 +767,22 @@ const PerformanceDashboard = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {campaignPerformance.map((campaign, index) => (
-                    <tr key={index} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                      <td className="p-4 font-medium text-gray-900">{campaign.campaign}</td>
-                      <td className="p-4 text-gray-700">{campaign.clicks}</td>
-                      <td className="p-4 text-gray-700">{campaign.impressions}</td>
-                      <td className="p-4 text-gray-700">{campaign.ctr}</td>
-                      <td className="p-4 text-gray-700">{campaign.cpc}</td>
-                      {/* <td className="p-4 text-gray-700">{campaign.spend}</td> */}
-                      <td className="p-4 text-gray-700">{campaign.conversions}</td>
-                      {/* <td className="p-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          campaign.status === 'active' 
-                            ? 'bg-green-100 text-green-800' 
-                            : 'bg-yellow-100 text-yellow-800'
-                        }`}>
-                          {campaign.status}
-                        </span>
-                      </td> */}
+                  {liveCampaigns.length > 0 ? (
+                    liveCampaigns.map((c) => (
+                      <tr key={c.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                        <td className="p-4 font-medium text-gray-900">{c.name}</td>
+                        <td className="p-4 text-gray-700">{c.clicks}</td>
+                        <td className="p-4 text-gray-700">{c.impressions}</td>
+                        <td className="p-4 text-gray-700">{c.ctr}</td>
+                        <td className="p-4 text-gray-700">{c.avg_cpc}</td>
+                        <td className="p-4 text-gray-700">{c.conversions}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-gray-500">No performance data available.</td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>

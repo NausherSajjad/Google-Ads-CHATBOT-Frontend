@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
-import { saveTemplate } from '@/lib/api';
+// direct API integration without using lib/api
 
 type FieldType = 'text' | 'number' | 'textarea';
 
@@ -43,6 +43,9 @@ const  TemplateForm=() =>{
     try {
       setSubmitting(true);
       const user = JSON.parse(localStorage.getItem('googleUser') || '{}');
+      const BASE_URL = 'http://127.0.0.1:8000';
+      const mccId = localStorage.getItem('selectedCustomer') || '';
+      const customerId = localStorage.getItem('selectedSubAccount') || '';
       const payload = {
         Template_name: formData['templateName'] || '', 
         Budget: Number(formData['budget'] || 0),
@@ -52,23 +55,65 @@ const  TemplateForm=() =>{
         Ad_description: formData['description'] || '',
         user_id: user?.user_id || '',
       };
-      const res = await saveTemplate(payload);
-      setMessage(res.message || 'Template saved successfully');
+      // basic validation: non-empty name; do not block by client cache (backend enforces uniqueness)
+      const usedTemplates: string[] = [];
+      if (!payload.Template_name) {
+        setMessageType('error');
+        setMessage('Template name is required');
+        return;
+      }
+      // allow same name after backend delete (no client-side block)
+      if (!mccId || !customerId) {
+        setMessageType('error');
+        setMessage('Please select MCC and Customer account from the sidebar first.');
+        return;
+      }
+      const url = `${BASE_URL}/campaign/save-template?customer_id=${encodeURIComponent(customerId)}&mcc_id=${encodeURIComponent(mccId)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        let msg = 'Failed to save template';
+        try {
+          const data = JSON.parse(errText);
+          if (data.detail) {
+            if (typeof data.detail === 'string') {
+              msg = data.detail;
+            } else if (Array.isArray(data.detail)) {
+              // Include which fields failed validation (Pydantic 422)
+              msg = data.detail
+                .map((d: any) => {
+                  const path = Array.isArray(d.loc) ? d.loc.filter((p:any)=>p!== 'body').join('.') : '';
+                  return path ? `${path}: ${d.msg}` : (d.msg || '');
+                })
+                .filter(Boolean)
+                .join(', ');
+            }
+          }
+          if (data.message) msg = data.message;
+        } catch {}
+        // If backend indicates duplicate name, show the exact message
+        if (/already exists/i.test(msg)) {
+          msg = 'Template name already exists. Please enter a new name.';
+        }
+        setMessageType('error');
+        setMessage(msg);
+        return;
+      }
+      const data = await res.json();
+      setMessage(data.message || 'Template saved successfully');
       setMessageType('success');
       // Clear form on success
       setFormData({});
+      // do not cache used template names to avoid blocking re-creation after delete
     } catch (err: any) {
       console.error('Save template error:', err);
       // Better error parsing
       let errorMessage = 'Failed to save template';
-      try {
-        const errorData = JSON.parse(err.message);
-        if (errorData.detail && Array.isArray(errorData.detail)) {
-          errorMessage = errorData.detail.map((d: any) => `${d.loc?.join('.')} ${d.msg}`).join(', ');
-        }
-      } catch {
-        errorMessage = err?.message || errorMessage;
-      }
+      errorMessage = err?.message || errorMessage;
       setMessage(errorMessage);
       setMessageType('error');
     } finally {
