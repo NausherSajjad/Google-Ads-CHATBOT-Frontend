@@ -83,7 +83,6 @@ const  TemplateForm=() =>{
             if (typeof data.detail === 'string') {
               msg = data.detail;
             } else if (Array.isArray(data.detail)) {
-              // Include which fields failed validation (Pydantic 422)
               msg = data.detail
                 .map((d: any) => {
                   const path = Array.isArray(d.loc) ? d.loc.filter((p:any)=>p!== 'body').join('.') : '';

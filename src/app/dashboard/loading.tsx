@@ -3,8 +3,3 @@ export default function Loading() {
     <div className="p-6 text-gray-500">Loading dashboard...</div>
   );
 }
-
-
-
-
-
