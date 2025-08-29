@@ -209,7 +209,6 @@ const TemplateManagement = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-
   const TemplateList = (
 <div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <Sidebar 
@@ -224,9 +223,8 @@ const TemplateManagement = () => {
           onClick={() => setSidebarOpen(false)}
         />
       )}
-     
-    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? "ml-64" : "ml-16"}`}>
 
+    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? "ml-64" : "ml-16"}`}>
         <div className="flex justify-center items-start min-h-screen pt-10 px-4">
           <div className="w-full max-w-7xl">
             <Card className="shadow-md bg-white/80 backdrop-blur-sm border-0">
@@ -335,7 +333,6 @@ const TemplateForm = (
       )}
 
      <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? "ml-64" : "ml-16"}`}>
-
         <div className="flex justify-center items-start min-h-screen pt-10 px-4">
           <div className="w-full max-w-2xl">
             <Card className="shadow-md bg-white/80 backdrop-blur-sm border-0">
@@ -452,6 +449,16 @@ const TemplateForm = (
       </div>
     </div>
 );
+  if (initialLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading templates...</p>
+        </div>
+      </div>
+    );
+  }
   if (initialLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center">
