@@ -138,7 +138,7 @@ const  TemplateForm=() =>{
       />
     )}
 
-    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'md:ml-54' : 'md:ml-0'}`}>
+    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-64' : 'ml-16'}`}>
       <div className="flex justify-center items-start min-h-screen pt-10 px-4">
         <div className="w-full max-w-2xl">
           <Card className="shadow-md bg-white border-white">

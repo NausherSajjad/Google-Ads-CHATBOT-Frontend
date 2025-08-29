@@ -128,7 +128,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     prefetchRoutes();
   }, [router]); // Added router as dependency
 
-  // Load user data and existing selections - Fix hydration issues
   useEffect(() => {
     if (!mounted) return; // Wait for component to mount
     
@@ -240,7 +239,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     
     // Cache using utility
     cacheSubAccountsForCustomer(selectedCustomer, accounts);
-    
+    console.log ("Accounts", accounts)
   } catch (error) {
     console.error('Error fetching sub accounts:', error);
     setError('Unable to load customer accounts. Please try again.');
@@ -295,14 +294,9 @@ useEffect(() => {
     selectedCustomer: customerId,
     selectedSubAccount: ''
   });
+    window.dispatchEvent(new Event('accountChanged'));
 };
-  // const handleSubAccountChange = (subAccountId: string) => {
-  //   const cleanId = subAccountId.replace('customers/', '');
-  //   setSelectedSubAccount(cleanId);
-  //   localStorage.setItem('selectedSubAccount', cleanId);
-  // };
-
-  // Handle responsive behavior
+  
  
   const handleSubAccountChange = (subAccountId: string) => {
   const cleanId = subAccountId.replace('customers/', '');
@@ -312,6 +306,7 @@ useEffect(() => {
   updateAccountData({
     selectedSubAccount: cleanId
   });
+  window.dispatchEvent(new Event('accountChanged'));
 };
  
   useEffect(() => {
@@ -395,22 +390,21 @@ useEffect(() => {
   }
 
   return (
-    <aside 
-      className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col bg-white shadow-lg transition-all duration-300 ease-in-out ${
-        isOpen ? "w-64" : "w-0 md:w-16"
-      } ${className}`}
-      style={{ 
-        transitionProperty: 'width',
-        overflow: isOpen ? 'visible' : 'hidden'
-      }}
-    >
+
+  <aside 
+  className={`fixed top-0 left-0 h-screen z-50 flex flex-col bg-white shadow-lg transition-all duration-300 ease-in-out flex-shrink-0 ${
+    isOpen ? "w-64" : "w-16"
+  } ${className}`}
+  style={{ transitionProperty: 'width' }}
+>
+
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-white">
-        {isOpen && (
-          <div className="flex items-center space-x-2">
-            <span className="text-lg font-semibold text-gray-900">Google Ads Bot</span>
-          </div>
-        )}
+    <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-white rounded-t-lg">
+       {isOpen && (
+    <div className="flex items-center space-x-2">
+      <span className="text-lg font-semibold text-gray-900">Google Ads Bot</span>
+    </div>
+  )}
         
         {/* Desktop toggle button */}
         {!isMobile && onToggle && (

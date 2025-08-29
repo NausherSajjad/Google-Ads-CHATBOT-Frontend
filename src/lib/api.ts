@@ -214,3 +214,45 @@ export function openLivePerformanceStream(params: OpenLivePerformanceParams) {
         es.close();
     };
 }
+
+
+export async function fetchCampaignPerformance({
+  mccId,
+  customerId,
+  startDate,
+  endDate,
+  campaignName,
+}: {
+  mccId: string;
+  customerId?: string;
+  startDate?: string;
+  endDate?: string;
+  campaignName?: string;
+}) {
+  const url = new URL("http://127.0.0.1:8000/campaign/campaign_performance");
+
+  url.searchParams.set("mcc_id", mccId);
+
+  if (customerId) url.searchParams.set("customer_id", customerId);
+
+  // default dates agar user na bheje
+  url.searchParams.set("start_date", startDate || "2025-01-01");
+  url.searchParams.set("end_date", endDate || "2025-01-31");
+
+  if (campaignName) url.searchParams.set("campaign_name", campaignName);
+
+  try {
+    const res = await fetch(url.toString());
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.error("Fetch error:", res.status, errorText);
+      throw new Error(`Failed to fetch campaign performance: ${res.status}`);
+    }
+
+    return await res.json();
+  } catch (err) {
+    console.error("Request failed:", err);
+    throw err;
+  }
+}

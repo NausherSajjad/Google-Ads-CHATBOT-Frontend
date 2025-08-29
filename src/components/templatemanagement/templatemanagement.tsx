@@ -209,8 +209,9 @@ const TemplateManagement = () => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const TemplateList = () => (
-    <div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+
+  const TemplateList = (
+<div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <Sidebar 
         isOpen={sidebarOpen} 
         onToggle={() => setSidebarOpen(!sidebarOpen)}
@@ -224,7 +225,8 @@ const TemplateManagement = () => {
         />
       )}
      
-      <div className="flex-1 transition-all duration-300">
+    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? "ml-64" : "ml-16"}`}>
+
         <div className="flex justify-center items-start min-h-screen pt-10 px-4">
           <div className="w-full max-w-7xl">
             <Card className="shadow-md bg-white/80 backdrop-blur-sm border-0">
@@ -314,9 +316,10 @@ const TemplateManagement = () => {
         </div>
       </div>
     </div>
-  );
+);
 
-  const TemplateForm = () => (
+
+const TemplateForm = (
     <div className="flex min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
       <Sidebar 
         isOpen={sidebarOpen} 
@@ -331,7 +334,8 @@ const TemplateManagement = () => {
         />
       )}
 
-      <div className="flex-1 transition-all duration-300">
+     <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? "ml-64" : "ml-16"}`}>
+
         <div className="flex justify-center items-start min-h-screen pt-10 px-4">
           <div className="w-full max-w-2xl">
             <Card className="shadow-md bg-white/80 backdrop-blur-sm border-0">
@@ -362,7 +366,10 @@ const TemplateManagement = () => {
                       id="name"
                       type="text"
                       value={formData.name}
-                      onChange={(e) => handleInputChange('name', e.target.value)}
+                      // onChange={(e) => handleInputChange('name', e.target.value)}
+                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => 
+    setFormData(prev => ({ ...prev, name: e.target.value }))
+  }
                       placeholder="e.g. Search Campaign - Electronics Store"
                       required
                       className="mt-1 border-gray-200 focus:border-blue-400 focus:ring-blue-400"
@@ -444,8 +451,7 @@ const TemplateManagement = () => {
         </div>
       </div>
     </div>
-  );
-
+);
   if (initialLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center">
@@ -471,7 +477,7 @@ const TemplateManagement = () => {
       )}
 
       {/* Render Current View */}
-      {currentView === 'list' ? <TemplateList /> : <TemplateForm />}
+      {currentView === 'list' ? TemplateList : TemplateForm}
     </>
   );
 };
