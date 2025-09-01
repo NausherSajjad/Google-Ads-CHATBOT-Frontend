@@ -191,7 +191,7 @@ const BulkCampaignForm = () => {
                 type="text"
                 value={template}
                 onChange={(e) => setTemplate(e.target.value)}
-                placeholder="e.g. Exclusive Furniture"
+                placeholder=""
                 required
                 className="bg-white border-gray-200 text-gray-800"
               />
@@ -205,7 +205,7 @@ const BulkCampaignForm = () => {
                 type="text"
                 value={campaignName}
                 onChange={(e) => setCampaignName(e.target.value)}
-                placeholder="e.g. Exclusive Furniture"
+                placeholder=""
                 required
                 className="bg-white border-gray-200 text-gray-800"
               />
@@ -233,7 +233,7 @@ const BulkCampaignForm = () => {
                 type="text"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                placeholder="2025-12-01"
+                placeholder=""
                 required
                 className="bg-white border-gray-200 text-gray-800"
               />
@@ -248,7 +248,7 @@ const BulkCampaignForm = () => {
                 type="text"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                placeholder="2025-12-31"
+                placeholder=""
                 required
                 className="bg-white border-gray-200 text-gray-800"
               />

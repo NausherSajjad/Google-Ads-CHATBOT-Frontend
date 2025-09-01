@@ -224,7 +224,7 @@ export async function fetchCampaignPerformance({
   campaignName,
 }: {
   mccId: string;
-  customerId?: string;
+  customerId: string;
   startDate?: string;
   endDate?: string;
   campaignName?: string;
@@ -232,8 +232,8 @@ export async function fetchCampaignPerformance({
   const url = new URL("http://127.0.0.1:8000/campaign/campaign_performance");
 
   url.searchParams.set("mcc_id", mccId);
-
-  if (customerId) url.searchParams.set("customer_id", customerId);
+  url.searchParams.set("customer_id", customerId)
+//   if (customerId) url.searchParams.set("customer_id", customerId);
 
   // default dates agar user na bheje
   url.searchParams.set("start_date", startDate || "2025-01-01");

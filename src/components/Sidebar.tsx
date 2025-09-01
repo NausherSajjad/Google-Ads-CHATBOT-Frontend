@@ -282,21 +282,71 @@ useEffect(() => {
     }
   }, [selectedCustomer, userInfo?.email, fetchSubAccounts]); // Added fetchSubAccounts as dependency
 
+  const fetchSubAccountsForCustomer = async (customerId: string) => {
+  if (!userInfo?.email || !customerId) return;
+  
+  setLoadingSubAccounts(true);
+  try {
+    const res = await fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${userInfo.email}&mcc_id=${customerId}`);
+    const data = await res.json();
+    
+    const accounts = data.accounts || [];
+    setSubAccounts(accounts);
+    setError(null);
+    
+    // Cache using utility
+    cacheSubAccountsForCustomer(customerId, accounts);
+    console.log("Fresh accounts for customer", customerId, accounts);
+  } catch (error) {
+    console.error('Error fetching sub accounts:', error);
+    setError('Unable to load customer accounts. Please try again.');
+    setSubAccounts([]); // Clear on error
+  } finally {
+    setLoadingSubAccounts(false);
+  }
+};
 
-  const handleCustomerChange = (customerId: string) => {
+//   const handleCustomerChange = (customerId: string) => {
+//   setSelectedCustomer(customerId);
+//   setSelectedSubAccount('');
+//   setSubAccounts([]);
+//    localStorage.setItem('accountCacheTimestamp', Date.now().toString());
+//   // Update using utility
+//   updateAccountData({
+   
+//     selectedCustomer: customerId,
+//     selectedSubAccount: ''
+//   });
+//     window.dispatchEvent(new Event('accountChanged'));
+// };
+  
+const handleCustomerChange = (customerId: string) => {
   setSelectedCustomer(customerId);
-  setSelectedSubAccount('');
-  setSubAccounts([]);
-   localStorage.setItem('accountCacheTimestamp', Date.now().toString());
+  setSelectedSubAccount(''); // Clear selected sub-account
+  setSubAccounts([]); // Clear current sub-accounts immediately
+  
+  // Clear cache for the new customer to force fresh fetch
+  const cacheKey = `subAccounts_${customerId}`;
+  localStorage.removeItem(cacheKey);
+  
+  // Update localStorage
+  localStorage.setItem('selectedCustomer', customerId);
+  localStorage.removeItem('selectedSubAccount'); // Clear sub-account selection
+  localStorage.setItem('accountCacheTimestamp', Date.now().toString());
+  
   // Update using utility
   updateAccountData({
-   
     selectedCustomer: customerId,
     selectedSubAccount: ''
   });
-    window.dispatchEvent(new Event('accountChanged'));
-};
   
+  // Force immediate fetch of sub-accounts for new customer
+  if (customerId && userInfo?.email) {
+    fetchSubAccountsForCustomer(customerId);
+  }
+  
+  window.dispatchEvent(new Event('accountChanged'));
+};
  
   const handleSubAccountChange = (subAccountId: string) => {
   const cleanId = subAccountId.replace('customers/', '');
