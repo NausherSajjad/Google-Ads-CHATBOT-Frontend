@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { updateAccountData, getApiAccountIds, clearAccountCache, getCachedSubAccounts, cacheSubAccountsForCustomer } from '@/lib/accountutils';
+
 import { 
   Home, 
   FileText, 
@@ -240,6 +241,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     // Cache using utility
     cacheSubAccountsForCustomer(selectedCustomer, accounts);
     console.log ("Accounts", accounts)
+
   } catch (error) {
     console.error('Error fetching sub accounts:', error);
     setError('Unable to load customer accounts. Please try again.');
@@ -356,6 +358,7 @@ const handleCustomerChange = (customerId: string) => {
   updateAccountData({
     selectedSubAccount: cleanId
   });
+    
   window.dispatchEvent(new Event('accountChanged'));
 };
  
