@@ -755,7 +755,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [selectedSubAccount, setSelectedSubAccount] = useState<string>('');
   const [loadingAccounts, setLoadingAccounts] = useState(false);
   const [loadingSubAccounts, setLoadingSubAccounts] = useState(false);
-  
+  const [showSmartControls, setShowSmartControls] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -764,15 +764,18 @@ const Sidebar: React.FC<SidebarProps> = ({
   };
 
   // Function to determine active item based on current path
-  const getActiveItemFromPath = (pathname: string): string => {
-    if (pathname === '/dashboard') return 'home';
-    if (pathname === '/template') return 'templates';
-    if (pathname === '/bulk-campaign') return 'bulk-campaign';
-    if (pathname === '/performance-dashboard') return 'performance-dashboard';
-    if (pathname === '/template-management') return 'template-management';
-    if (pathname === '/settings') return 'settings';
-    return 'home';
-  };
+ // Function to determine active item based on current path
+const getActiveItemFromPath = (pathname: string): string => {
+  if (pathname === '/dashboard') return 'home';
+  if (pathname === '/template') return 'templates';
+  if (pathname === '/bulk-campaign') return 'bulk-campaign';
+  if (pathname === '/performance-dashboard') return 'performance-dashboard';
+  if (pathname === '/keyword-optimization') return 'keyword-optimization';
+  if (pathname === '/budget-automation') return 'budget-automation';
+  if (pathname === '/template-management') return 'template-management';
+  if (pathname === '/settings') return 'settings';
+  return 'home';
+};
 
   // Prevent hydration mismatch
   useEffect(() => {
@@ -801,7 +804,9 @@ const Sidebar: React.FC<SidebarProps> = ({
           router.prefetch('/template'),
           router.prefetch('/bulk-campaign'),
           router.prefetch('/performance-dashboard'),
-          router.prefetch('/template-management')
+          router.prefetch('/template-management'),
+            router.prefetch('/keyword-optimization'),
+        router.prefetch('/budget-automation'),
         ]);
       } catch (error) {
         console.warn('Route prefetch failed:', error);
@@ -1105,7 +1110,14 @@ const Sidebar: React.FC<SidebarProps> = ({
       icon: FolderOpen,
       onClick: () => handleItemClick('template-management'),
       path: '/template-management'
-    }
+    },
+      {
+    id: 'smart-controls',
+    title: 'Smart Controls',
+    icon: Settings, 
+    onClick: () => setShowSmartControls(!showSmartControls)
+
+  },
   ];
 
   if (!isOpen && isMobile) {
@@ -1166,7 +1178,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Navigation */}
-        <div className="flex-1 overflow-y-auto py-4">
+        {/* <div className="flex-1 overflow-y-auto py-4">
           <nav className="px-3">
             <ul className="space-y-2">
               {navigationItems.map((item) => {
@@ -1210,7 +1222,119 @@ const Sidebar: React.FC<SidebarProps> = ({
               })}
             </ul>
           </nav>
-        </div>
+        </div> */}
+
+        {/* Navigation */}
+<div className="flex-1 overflow-y-auto py-4">
+  <nav className="px-3">
+    <ul className="space-y-2">
+      {navigationItems.map((item) => {
+        const Icon = item.icon;
+        const isActive = activeItem === item.id;
+        const isSmartControlsActive = activeItem === 'keyword-optimization' || activeItem === 'budget-automation';
+        
+        return (
+          <li key={item.id}>
+            {/* Main navigation item */}
+            {item.path ? (
+              <Link 
+                href={item.path} 
+                prefetch 
+                onClick={item.onClick} 
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+                  isActive 
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200' 
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`} 
+                title={!isOpen ? item.title : undefined}
+              >
+                <div className="flex items-center space-x-3">
+                  <Icon 
+                    size={18} 
+                    className={`${isActive ? 'text-blue-600' : 'text-gray-500'} flex-shrink-0`} 
+                  />
+                  {isOpen && (
+                    <span className="truncate">{item.title}</span>
+                  )}
+                </div>
+                {isOpen && item.count !== undefined && (
+                  <span className={`px-2 py-0.5 text-xs rounded-full flex-shrink-0 ${
+                    isActive 
+                      ? 'bg-blue-100 text-blue-700' 
+                      : 'bg-gray-100 text-gray-600'
+                  }`}>
+                    {item.count}
+                  </span>
+                )}
+              </Link>
+            ) : (
+              /* Dropdown button for Smart Controls */
+              <button
+                onClick={item.onClick}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+                  isSmartControlsActive || showSmartControls
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200' 
+                    : 'text-gray-700 hover:bg-gray-50'
+                }`}
+                title={!isOpen ? item.title : undefined}
+              >
+                <div className="flex items-center space-x-3">
+                  <Icon 
+                    size={18} 
+                    className={`${isSmartControlsActive || showSmartControls ? 'text-blue-600' : 'text-gray-500'} flex-shrink-0`} 
+                  />
+                  {isOpen && (
+                    <span className="truncate">{item.title}</span>
+                  )}
+                </div>
+                {isOpen && (
+                  <ChevronDown 
+                    size={16} 
+                    className={`transition-transform duration-200 ${showSmartControls ? 'rotate-180' : ''}`}
+                  />
+                )}
+              </button>
+            )}
+
+            {/* Smart Controls dropdown items */}
+            {item.id === 'smart-controls' && showSmartControls && isOpen && (
+              <ul className="mt-1 ml-6 space-y-1">
+                <li>
+                  <Link
+                    href="/budget-automation"
+                    onClick={() => handleItemClick('budget-automation')}
+                    className={`flex items-center px-3 py-2 rounded-lg text-sm transition-all duration-200 ${
+                      activeItem === 'budget-automation'
+                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                        : 'text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Zap size={16} className={`mr-3 ${activeItem === 'budget-automation' ? 'text-blue-600' : 'text-gray-400'}`} />
+                    Budget Automation
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/keyword-optimization"
+                    onClick={() => handleItemClick('keyword-optimization')}
+                    className={`flex items-center px-3 py-2 rounded-lg text-sm transition-all duration-200 ${
+                      activeItem === 'keyword-optimization'
+                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                        : 'text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    <BarChart3 size={16} className={`mr-3 ${activeItem === 'keyword-optimization' ? 'text-blue-600' : 'text-gray-400'}`} />
+                    Keyword Optimization
+                  </Link>
+                </li>
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  </nav>
+</div>
 
         {/* User Profile Section */}
         {isOpen && (
