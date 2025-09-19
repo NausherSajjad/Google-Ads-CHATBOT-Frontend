@@ -742,7 +742,7 @@ const BudgetAutomationScreen = () => {
           </div>
 
           {/* Master Controls */}
-          <Card className="shadow-sm bg-white border-gray-100">
+          {/* <Card className="shadow-sm bg-white border-gray-100">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-gray-800 text-lg">
                 <Settings className="w-5 h-5" />
@@ -795,7 +795,7 @@ const BudgetAutomationScreen = () => {
                 </div>
               </div>
             </CardContent>
-          </Card>
+          </Card> */}
 
           {/* Backend Status Info */}
           {/* <Card className="shadow-sm bg-blue-50 border-blue-100">

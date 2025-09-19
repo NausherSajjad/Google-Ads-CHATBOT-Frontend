@@ -446,30 +446,9 @@ const KeywordOptimizerScreen = () => {
                               </div>
                             </div>
                           </div>
-
-                          {/* <div className="mt-3 p-2 bg-gray-50 rounded text-xs">
-                            <div className="flex items-center gap-2">
-                              <Bot className="w-3 h-3 text-blue-600" />
-                              <span className="text-gray-700">
-                                AI Action: {keyword.aiAction} • {keyword.lastOptimized}
-                              </span>
-                            </div>
-                          </div> */}
                         </div>
 
-                        {/* Resume button for paused keywords */}
-                        {/* {(keyword.status === 'unprofitable' || keyword.status === 'paused') && (
-                          <div className="lg:ml-4">
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => handleResumeKeyword(keyword.id)}
-                            >
-                              <Play className="w-3 h-3 mr-1" />
-                              Resume
-                            </Button>
-                          </div>
-                        )} */}
+                      
                       </div>
                     </div>
                   ))}

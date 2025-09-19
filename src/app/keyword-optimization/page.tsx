@@ -3,7 +3,7 @@
 import KeywordOptimizerScreen from "@/components/keywordoptimizerscreen/keywordoptimizerscreen";
 const keywordOptimizer : React.FC=()=>{
     return(
-<KeywordOptimizerScreen/>
+         <KeywordOptimizerScreen/>
     );
 };
 export default   keywordOptimizer;

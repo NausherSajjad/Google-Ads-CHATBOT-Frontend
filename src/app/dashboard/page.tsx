@@ -5,16 +5,9 @@ import SettingsModal from "@/components/SettingsModal";
 import Sidebar from "@/components/Sidebar"
 import { useRouter } from "next/navigation";
 import { 
-  Send, 
-  Search, 
-  MoreHorizontal, 
+  
   ArrowDown, 
-  Check, 
-  Settings, 
-  Wrench, 
-  Upload, 
-  LogOut,
-  User,
+   Bell ,
   Menu
 } from "lucide-react";
 
@@ -277,7 +270,10 @@ const handleSendMessage = async (e: React.FormEvent) => {
     setShowSettingsModal(true);
     setShowMoreMenu(false);
   };
-
+// Handle notification click
+const handleNotificationClick = () => {
+  router.push('/notifications');
+};
   return (
    <div className="flex h-screen overflow-hidden bg-white dark:bg-[#262626]">
   {/* Sidebar */}
@@ -297,11 +293,10 @@ const handleSendMessage = async (e: React.FormEvent) => {
 
       <main className="flex flex-col flex-1 overflow-hidden">
         {/* Navbar*/}
-        <nav className={`relative flex items-center justify-between px-4 py-2 bg-white dark:bg-[#262626] min-h-[56px] transition-all duration-200 ${
+        {/* <nav className={`relative flex items-center justify-between px-4 py-2 bg-white dark:bg-[#262626] min-h-[56px] transition-all duration-200 ${
           isScrolled ? 'border-b border-gray-200 dark:border-[#2e2e2e]' : ''
         }`}>
-          {/* Left: Empty space for balance */}
-         {/* Left: Menu button */}
+   
 <div className="flex items-center min-w-[48px]">
   <button
     onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -317,78 +312,44 @@ const handleSendMessage = async (e: React.FormEvent) => {
                Google Ads ChatBot
               </h1>
         
-          </div>
-
-          {/* Right: More menu */}
-          {/* <div className="flex items-center min-w-[40px] justify-end space-x-2 relative">
-            <button 
-              ref={moreButtonRef}
-              onClick={toggleMoreMenu}
-              className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-[#2e2e2e]"
-            >
-              <MoreHorizontal
-                size={16}
-                className="text-gray-500 dark:text-gray-400"
-              />
-            </button>
-
-            {showMoreMenu && (
-              <div 
-                ref={moreMenuRef}
-                className="absolute right-0 -top-2 bg-white dark:bg-[#2e2e2e] shadow-lg rounded-lg py-2 w-64 z-10 border border-gray-200 dark:border-[#262626]"
-               >
-
-{userInfo && (
-  <>
-    <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-600">
-      <div className="flex items-center space-x-3">
-        <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-          <User size={16} className="text-white" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-gray-800 dark:text-white truncate">
-            {userInfo.name}
-          </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-            {userInfo.email}
-          </p>
         
-          {localStorage.getItem('selectedCustomer') && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-              MCC: {localStorage.getItem('selectedCustomer')}
-            </p>
-          )}
-         
-          {localStorage.getItem('selectedSubAccount') && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-              Customer: {localStorage.getItem('selectedSubAccount')}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  </>
-)}
-                <div 
-                  className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
-                  onClick={handleSettingsClick}
-                >
-                  <Settings size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
-                  <span className="text-sm text-gray-800 dark:text-white">Settings</span>
-                </div>
-             
-                <div 
-                  className="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center cursor-pointer"
-                  onClick={handleLogout}
-                >
-                  <LogOut size={15} className="mr-3 text-gray-500 dark:text-gray-400" />
-                  <span className="text-sm text-gray-800 dark:text-white">Log out</span>
-                </div>
-              </div>
-            )}
-          </div> */}
-        </nav>
+            
+          </div>
+              
 
+
+        </nav> */}
+        
+
+        <nav className={`relative flex items-center justify-between px-4 py-2 bg-white dark:bg-[#262626] min-h-[56px] transition-all duration-200 ${
+  isScrolled ? 'border-b border-gray-200 dark:border-[#2e2e2e]' : ''
+}`}>
+
+<div className="flex items-center min-w-[48px]">
+  <button
+    onClick={() => setSidebarOpen(!sidebarOpen)}
+    className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-[#2e2e2e] md:hidden"
+  >
+    <Menu size={20} className="text-gray-600 dark:text-gray-300" />
+  </button>
+</div>
+
+<div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
+  <h1 className={`text-lg font-semibold text-gray-800 dark:text-white pointer-events-auto ${sidebarOpen ? "ml-64" : "ml-8"}`}>
+   Google Ads ChatBot
+  </h1>
+</div>
+
+<div className="flex items-center min-w-[48px] justify-end">
+  <button
+    onClick={handleNotificationClick}
+    className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-[#2e2e2e] transition-colors"
+  >
+    <Bell size={20} className="text-gray-600 dark:text-gray-300" />
+  </button>
+</div>
+
+</nav>
      
         <div
           ref={chatContainerRef}

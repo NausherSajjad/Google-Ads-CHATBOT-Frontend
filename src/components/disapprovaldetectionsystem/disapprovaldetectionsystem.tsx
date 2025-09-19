@@ -1,0 +1,206 @@
+"use client";
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import Sidebar from "@/components/Sidebar";
+import { 
+  Bell,
+  AlertTriangle, 
+  CheckCircle,
+  
+  Eye,
+  Search,
+  Zap
+} from 'lucide-react';
+
+interface SimpleAlert {
+  id: string;
+  type: 'ad' | 'keyword' | 'extension';
+  campaignName: string;
+  itemName: string;
+  reason: string;
+  timestamp: string;
+  status: 'new' | 'seen';
+}
+
+const DisapprovalDetectionScreen = () => {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  
+  const [alerts, setAlerts] = useState<SimpleAlert[]>([
+    {
+      id: "1",
+      type: "ad",
+      campaignName: "Luxury Condos - Orchard",
+      itemName: "Premium Condo Ad",
+      reason: "Ad disapproved - Misleading content policy violation",
+      timestamp: "2 hours ago",
+      status: "new"
+    },
+    {
+      id: "2",
+      type: "keyword",
+      campaignName: "Downtown Properties", 
+      itemName: "cheap singapore homes",
+      reason: "Keyword disapproved - Policy violation detected",
+      timestamp: "4 hours ago",
+      status: "new"
+    },
+    {
+      id: "3",
+      type: "extension",
+      campaignName: "Commercial Properties",
+      itemName: "Sitelink Extension",
+      reason: "Extension disapproved - Prohibited content found",
+      timestamp: "6 hours ago",
+      status: "seen"
+    },
+    {
+      id: "4",
+      type: "ad",
+      campaignName: "Tampines Housing",
+      itemName: "HDB Sales Ad",
+      reason: "Landing page not working - Destination issue",
+      timestamp: "1 day ago",
+      status: "seen"
+    },
+    {
+      id: "5",
+      type: "keyword",
+      campaignName: "Orchard Properties",
+      itemName: "guaranteed approval loan",
+      reason: "Keyword violates financial services policy",
+      timestamp: "1 day ago",
+      status: "seen"
+    }
+  ]);
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "ad":
+        return <Eye className="w-4 h-4 text-blue-600" />;
+      case "keyword":
+        return <Search className="w-4 h-4 text-green-600" />;
+      case "extension":
+        return <Zap className="w-4 h-4 text-purple-600" />;
+      default:
+        return <AlertTriangle className="w-4 h-4 text-gray-600" />;
+    }
+  };
+
+
+
+  const newAlertsCount = alerts.filter(a => a.status === 'new').length;
+
+  return (
+    <div className="flex min-h-screen bg-gray-50">
+      <Sidebar 
+        isOpen={sidebarOpen} 
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
+        onClose={() => setSidebarOpen(false)}
+      />
+      
+      {sidebarOpen && (
+        <div 
+          className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'}`}>
+        <div className="p-4 lg:p-6 space-y-6">
+          {/* Simple Header */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl lg:text-3xl font-semibold text-gray-800">Disapproval Alerts</h1>
+              <p className="text-gray-600 mt-1 text-sm lg:text-base">Real-time notifications for policy violations</p>
+            </div>
+            <div className="flex items-center gap-4">
+              {newAlertsCount > 0 ? (
+                <Badge className="bg-red-100 text-red-700 border-red-200">
+                  <Bell className="w-3 h-3 mr-1" />
+                  {newAlertsCount} New Alerts
+                </Badge>
+              ) : (
+                <Badge className="bg-green-100 text-green-700 border-green-200">
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  All Caught Up
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          {/* Simple Notifications List */}
+          <Card className="shadow-sm bg-white border-gray-100">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-gray-800">
+                <Bell className="w-5 h-5" />
+                Recent Alerts
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {alerts.map((alert) => (
+                <div 
+                  key={alert.id} 
+                  className={`flex items-start gap-4 p-4 rounded-lg border transition-all duration-200 ${
+                    alert.status === 'new' 
+                      ? 'border-red-200 bg-red-50' 
+                      : 'border-gray-200 bg-white hover:bg-gray-50'
+                  }`}
+                >
+                  {/* Type Icon */}
+                  <div className="mt-1">
+                    {getTypeIcon(alert.type)}
+                  </div>
+                  
+                  {/* Alert Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className="font-medium text-gray-800 text-sm">
+                            {alert.itemName}
+                          </h3>
+                          {alert.status === 'new' && (
+                            <Badge className="bg-red-500 text-white text-xs">NEW</Badge>
+                          )}
+                        </div>
+                        
+                        <p className="text-xs text-gray-600 mb-1">
+                          Campaign: {alert.campaignName}
+                        </p>
+                        
+                        <p className="text-sm text-gray-700 mb-2">
+                          {alert.reason}
+                        </p>
+                        
+                        <p className="text-xs text-gray-500">
+                          {alert.timestamp}
+                        </p>
+                      </div>
+                      
+                   
+                    
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {alerts.length === 0 && (
+                <div className="text-center py-12">
+                  <div className="w-16 h-16 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-4">
+                    <CheckCircle className="w-8 h-8 text-green-600" />
+                  </div>
+                  <h3 className="text-gray-800 font-medium mb-2">No Alerts</h3>
+                  <p className="text-gray-600 text-sm">All your ads are running smoothly!</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default DisapprovalDetectionScreen;
