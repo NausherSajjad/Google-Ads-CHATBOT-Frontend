@@ -2,11 +2,10 @@
 import React, { useState, useEffect } from "react";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Sidebar from "@/components/Sidebar";
+import  NegativeKeywords from './negativekeywords'
 import { 
   DollarSign, 
   Settings, 
@@ -54,9 +53,8 @@ const KeywordOptimizerScreen = () => {
   const [lastUpdated, setLastUpdated] = useState("3 mins ago");
   const [nextOptimization, setNextOptimization] = useState("2 mins");
   
-  // User controls
   const [masterOptimization, setMasterOptimization] = useState(true);
-  const [optimizationMode, setOptimizationMode] = useState("balanced"); // conservative, balanced, aggressive
+  const [optimizationMode, setOptimizationMode] = useState("balanced"); 
 
   const [keywords, setKeywords] = useState<Keyword[]>([
     {
@@ -234,18 +232,32 @@ const KeywordOptimizerScreen = () => {
       />
       
       {sidebarOpen && (
-        <div 
-          className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+       <div 
+  className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'}`}>
+      <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'} ml-0`}>
+
+{!sidebarOpen && (
+  <button
+    onClick={() => setSidebarOpen(true)}
+    className="lg:hidden fixed top-4 left-2 z-40 p-2 bg-blue-600 text-white rounded-md shadow-lg hover:bg-blue-700 transition-colors"
+    aria-label="Open sidebar"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  </button>
+)}
+
+      {/* <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'}`}> */}
         <div className="p-4 lg:p-6 space-y-6">
-          {/* Header */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-semibold text-gray-800">Keyword Optimizer</h1>
+       
+         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+  <div className="text-center lg:text-left w-full lg:w-auto">
+    <h1 className="text-2xl lg:text-3xl font-semibold text-gray-800">Keyword Optimizer</h1>
               <p className="text-gray-600 mt-1 text-sm lg:text-base">AI monitoring {keywords.length} keywords across campaigns</p>
             </div>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 lg:gap-4">
@@ -269,7 +281,6 @@ const KeywordOptimizerScreen = () => {
             </div>
           </div>
 
-          {/* Master Controls */}
           {/* <Card className="shadow-sm bg-white border-gray-100">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-gray-800 text-lg">
@@ -326,7 +337,6 @@ const KeywordOptimizerScreen = () => {
             </CardContent>
           </Card> */}
 
-          {/* Stats Overview */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
             <Card className="bg-white border-gray-100">
               <CardContent className="p-4">
@@ -400,11 +410,13 @@ const KeywordOptimizerScreen = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue="keywords" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 mb-6">
-                  <TabsTrigger value="keywords" className="text-xs lg:text-sm">Keyword Performance</TabsTrigger>
-                  <TabsTrigger value="history" className="text-xs lg:text-sm">Optimization History</TabsTrigger>
-                </TabsList>
+             <Tabs defaultValue="keywords" className="w-full">
+
+                <TabsList className="grid w-full grid-cols-3 mb-6">
+  <TabsTrigger value="keywords" className="text-xs lg:text-sm">Keyword Performance</TabsTrigger>
+  <TabsTrigger value="history" className="text-xs lg:text-sm">Optimization History</TabsTrigger>
+  <TabsTrigger value="negative" className="text-xs lg:text-sm">Negative Keywords</TabsTrigger>
+</TabsList>
                 
                 {/* Keywords Tab */}
                 <TabsContent value="keywords" className="space-y-4">
@@ -494,6 +506,11 @@ const KeywordOptimizerScreen = () => {
                     ))}
                   </div>
                 </TabsContent>
+
+                {/* Negative Keywords Tab */}
+<TabsContent value="negative" className="space-y-4">
+  <NegativeKeywords />
+</TabsContent>
               </Tabs>
             </CardContent>
           </Card>
@@ -504,3 +521,7 @@ const KeywordOptimizerScreen = () => {
 };
 
 export default KeywordOptimizerScreen;
+
+
+
+

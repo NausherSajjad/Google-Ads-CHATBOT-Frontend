@@ -2,13 +2,11 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import Sidebar from "@/components/Sidebar";
 import { 
   Bell,
   AlertTriangle, 
   CheckCircle,
-  
   Eye,
   Search,
   Zap
@@ -102,17 +100,28 @@ const DisapprovalDetectionScreen = () => {
       
       {sidebarOpen && (
         <div 
-          className="lg:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
+          className="md:hidden fixed inset-0 bg-black bg-opacity-50 z-40"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'}`}>
+      <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-16'} ml-0`}>
+    {!sidebarOpen && (
+  <button
+    onClick={() => setSidebarOpen(true)}
+    className="lg:hidden fixed top-4 left-2 z-40 p-2 bg-blue-600 text-white rounded-md shadow-lg hover:bg-blue-700 transition-colors"
+    aria-label="Open sidebar"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  </button>
+)}
         <div className="p-4 lg:p-6 space-y-6">
           {/* Simple Header */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-semibold text-gray-800">Disapproval Alerts</h1>
+  <div className="text-center lg:text-left w-full lg:w-auto">
+    <h1 className="text-2xl lg:text-3xl font-semibold text-gray-800">Disapproval Alerts</h1>
               <p className="text-gray-600 mt-1 text-sm lg:text-base">Real-time notifications for policy violations</p>
             </div>
             <div className="flex items-center gap-4">

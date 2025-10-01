@@ -224,22 +224,46 @@ const TemplateManagement = () => {
         />
       )}
 
-    <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? "ml-64" : "ml-16"}`}>
-        <div className="flex justify-center items-start min-h-screen pt-10 px-4">
+  <div className={`flex-1 transition-all duration-300 ${sidebarOpen ? "md:ml-64" : "md:ml-16"} ml-0`}>
+     {!sidebarOpen && (
+  <button
+    onClick={() => setSidebarOpen(true)}
+    className="lg:hidden fixed top-4 left-2 z-40 p-2 bg-blue-600 text-white rounded-md shadow-lg hover:bg-blue-700 transition-colors"
+    aria-label="Open sidebar"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  </button>
+)}
+       <div className="flex justify-center items-start min-h-screen pt-10 px-3 sm:px-4 md:px-6">
           <div className="w-full max-w-7xl">
             <Card className="shadow-md bg-white/80 backdrop-blur-sm border-0">
               <CardContent className="p-6 space-y-5">
-                <div className="flex justify-between items-center">
+                {/* <div className="flex justify-between items-center">
                   <div>
                     <h2 className="text-3xl font-bold text-gray-900">Google Ads Templates</h2>
                     <p className="text-gray-600 mt-1">Manage your campaign templates</p>
-                  </div>
-                  <Link href="/template">
+                  </div> */}
+                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+  <div className="text-center lg:text-left w-full lg:w-auto">
+    <h2 className="text-2xl lg:text-3xl font-semibold text-gray-800">Google Ads Templates</h2>
+    <p className="text-sm sm:text-base text-gray-600 mt-1">Manage your campaign templates</p>
+  </div>
+                  {/* <Link href="/template">
                     <Button className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white">
                       <Plus size={16} />
                       Create New Template
                     </Button>
-                  </Link>
+                  </Link> */}
+
+                  <Link href="/template" className="w-full sm:w-auto">
+  <Button className="w-full sm:w-auto flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white text-sm sm:text-base">
+    <Plus size={16} />
+    <span className="hidden sm:inline">Create New Template</span>
+    <span className="sm:hidden">New Template</span>
+  </Button>
+</Link>
                 </div>
 
                 {loading && (
@@ -257,15 +281,15 @@ const TemplateManagement = () => {
 
                 {/* Templates Grid */}
                 {!loading && templates.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-6">
                     {templates.map((template) => (
                       <Card key={template.id} className="border-0 shadow-sm hover:shadow-lg transition-all duration-200 bg-white/80 backdrop-blur-sm">
                         <CardContent className="p-6">
                           <div className="space-y-4">
-                            <div>
-                              <h3 className="font-semibold text-lg text-gray-900">{template.name}</h3>
-                              <p className="text-sm text-gray-600 mt-1 line-clamp-2">{template.description}</p>
-                            </div>
+                           <div>
+  <h3 className="font-semibold text-base sm:text-lg text-gray-900 break-words">{template.name}</h3>
+  <p className="text-xs sm:text-sm text-gray-600 mt-1 line-clamp-2">{template.description}</p>
+</div>
                             
                             <div className="space-y-3 text-sm">
                               <div>
@@ -337,22 +361,30 @@ const TemplateForm = (
           <div className="w-full max-w-2xl">
             <Card className="shadow-md bg-white/80 backdrop-blur-sm border-0">
               <CardContent className="p-6 space-y-6">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h2 className="text-3xl font-bold text-gray-900">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
+  <div>
+    <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
                       {editingTemplate ? 'Edit Template' : 'Create New Template'}
                     </h2>
                     <p className="text-gray-600 mt-1">
                       {editingTemplate ? 'Update your campaign template' : 'Create a new Google Ads campaign template'}
                     </p>
                   </div>
-                  <Button 
+                  {/* <Button 
                     onClick={() => setCurrentView('list')} 
                     variant="outline"
                     className="border-gray-200 text-gray-700 hover:bg-gray-50"
                   >
                     Back to Templates
-                  </Button>
+                  </Button> */}
+                  <Button 
+  onClick={() => setCurrentView('list')} 
+  variant="outline"
+  className="w-full sm:w-auto border-gray-200 text-gray-700 hover:bg-gray-50 text-sm sm:text-base"
+>
+  <span className="hidden sm:inline">Back to Templates</span>
+  <span className="sm:hidden">Back</span>
+</Button>
                 </div>
                 
                 <div className="space-y-4">
