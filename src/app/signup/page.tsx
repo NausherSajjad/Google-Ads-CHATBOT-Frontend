@@ -42,6 +42,12 @@ export default function Signup() {
       
       // Save user data to localStorage
       saveUserData(loginResponse);
+      try {
+        // Mark authenticated for middleware via non-HttpOnly cookie
+        document.cookie = `auth=1; path=/; max-age=${7 * 24 * 60 * 60}`;
+      } catch (e) {
+        console.warn('Failed setting auth cookie', e);
+      }
       
       // Redirect to dashboard
       router.push("/dashboard");

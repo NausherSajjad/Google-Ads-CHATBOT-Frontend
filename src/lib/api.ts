@@ -119,6 +119,36 @@ export interface BudgetsResponse {
 	budgets: BudgetData[];
 }
 
+export interface AdjustBudgetParams {
+	mccId: string;
+	customerId: string;
+	campaignName: string;
+	newBudget: number;
+}
+
+export interface AdjustBudgetResponse {
+	message: string;
+	success?: boolean;
+}
+
+export async function adjustCampaignBudget({ mccId, customerId, campaignName, newBudget }: AdjustBudgetParams): Promise<AdjustBudgetResponse> {
+	const url = new URL(`${BASE_URL}/campaign/adjust-budget`);
+	url.searchParams.set('mcc_id', mccId);
+	url.searchParams.set('customer_id', customerId);
+	url.searchParams.set('campaign_name', campaignName);
+	url.searchParams.set('new_budget', String(newBudget));
+
+	const res = await fetch(url.toString(), {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+	});
+	if (!res.ok) {
+		const err = await res.text();
+		throw new Error(err || 'Failed to adjust budget');
+	}
+	return res.json();
+}
+
 export async function getPerformanceData(userId: string): Promise<PerformanceResponse> {
 	const url = `${BASE_URL}/campaign/performance/fetch?user_id=${encodeURIComponent(userId)}`;
 	const res = await fetch(url, {
@@ -130,6 +160,115 @@ export async function getPerformanceData(userId: string): Promise<PerformanceRes
 		throw new Error(err || 'Failed to fetch performance data');
 	}
 	return res.json();
+}
+
+// Auto-Manage SSE types and helper
+export interface AutoManageEventPayload {
+    timestamp: string;
+    paused: Array<{
+        customer_id: string;
+        campaign_id: string;
+        campaign_name: string;
+        reason?: string;
+    }>;
+    resumed: Array<{
+        customer_id: string;
+        campaign_id: string;
+        campaign_name: string;
+        reason?: string;
+    }>;
+    errors: any[];
+}
+
+export function openAutoManageStream({
+    mccId,
+    customerId,
+    thresholdPercent,
+    onMessage,
+    onError,
+}: {
+    mccId: string;
+    customerId?: string;
+    thresholdPercent?: number;
+    onMessage: (data: AutoManageEventPayload) => void;
+    onError?: (error: any) => void;
+}) {
+    // Note: backend example used localhost; unify via BASE_URL host
+    const base = BASE_URL || 'http://localhost:8000';
+    const url = new URL(`${base}/campaign/auto_manage_campaigns`);
+    url.searchParams.set('mcc_id', mccId);
+    if (customerId) {
+        url.searchParams.set('customer_id', customerId);
+    }
+    if (typeof thresholdPercent === 'number' && !Number.isNaN(thresholdPercent)) {
+        // keep existing logic name and also provide generic 'threshold' for compatibility
+    url.searchParams.set('threshold_percent', String(thresholdPercent));
+        url.searchParams.set('threshold', String(thresholdPercent));
+    }
+
+    const es = new EventSource(url.toString());
+    es.onmessage = (evt) => {
+        try {
+            const data: AutoManageEventPayload = JSON.parse(evt.data);
+            onMessage(data);
+        } catch (e) {
+            onError?.(e);
+        }
+    };
+    es.onerror = (err) => {
+        onError?.(err);
+    };
+
+    return () => {
+        es.close();
+    };
+}
+
+// Keyword Optimization fetch helper
+export interface KeywordOptimizationCheckedKeyword {
+    customer_id: string;
+    keyword_id: number;
+    keyword: string;
+    spent_usd: number;
+    clicks: number;
+    conversions: number;
+    bid_usd: number;
+    action: string;
+}
+
+export interface KeywordOptimizationResponse {
+    paused_keywords: any[];
+    bid_increased_keywords: any[];
+    checked_keywords: KeywordOptimizationCheckedKeyword[];
+    errors: any[];
+}
+
+export async function fetchKeywordOptimization({
+    spendThreshold,
+    clickThreshold,
+}: {
+    spendThreshold: number;
+    clickThreshold: number;
+}): Promise<KeywordOptimizationResponse> {
+    const base = BASE_URL || 'http://127.0.0.1:8000';
+    const url = new URL(`${base}/campaign/keyword_optimization_stream`);
+    // include mcc_id and customer_id so backend can scope the data
+    try {
+        const { mccId, customerId } = getRequiredIds();
+        url.searchParams.set('mcc_id', mccId);
+        url.searchParams.set('customer_id', customerId);
+    } catch {}
+    url.searchParams.set('spend_threshold', String(spendThreshold));
+    url.searchParams.set('click_threshold', String(clickThreshold));
+    // also include unified 'threshold' for compatibility if backend reads a single threshold
+    url.searchParams.set('threshold', String(spendThreshold));
+
+    const res = await fetch(url.toString(), { method: 'GET', headers: { 'Content-Type': 'application/json' } });
+    if (!res.ok) {
+        const err = await res.text();
+        throw new Error(err || 'Failed to fetch keyword optimization data');
+    }
+    return res.json();
 }
 
 export async function getBudgets(): Promise<BudgetsResponse> {
@@ -255,4 +394,58 @@ export async function fetchCampaignPerformance({
     console.error("Request failed:", err);
     throw err;
   }
+}
+
+// Disapproval Detection SSE types and helper
+export interface DisapprovalCheckedEntity {
+  customer_id: string;
+  entity_id: string;
+  name: string;
+  status: number;
+}
+
+export interface DisapprovalAlert {
+  customer_id: string;
+  campaign_id: string;
+  ad_group_id: string;
+  ad_id: string;
+  name: string;
+  reasons: string[];
+}
+
+export interface DisapprovalEventPayload {
+  checked_entities: DisapprovalCheckedEntity[];
+  disapproved_entities: DisapprovalAlert[];
+  errors: any[];
+}
+
+export function openDisapprovalDetectionStream({
+  mccId,
+  onMessage,
+  onError,
+}: {
+  mccId: string;
+  onMessage: (data: DisapprovalEventPayload) => void;
+  onError?: (error: any) => void;
+}) {
+  const base = BASE_URL || 'http://127.0.0.1:8000';
+  const url = new URL(`${base}/disapproval_detection_stream`);
+  url.searchParams.set('mcc_id', mccId);
+
+  const es = new EventSource(url.toString());
+  es.onmessage = (evt) => {
+    try {
+      const data: DisapprovalEventPayload = JSON.parse(evt.data);
+      onMessage(data);
+    } catch (e) {
+      onError?.(e);
+    }
+  };
+  es.onerror = (err) => {
+    onError?.(err);
+  };
+
+  return () => {
+    es.close();
+  };
 }

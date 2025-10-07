@@ -8,6 +8,8 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Sidebar from "@/components/Sidebar";
+import { useAutomation } from "@/app/AutomationProvider";
+import { openAutoManageStream, adjustCampaignBudget, getRequiredIds } from "@/lib/api";
 import { 
   Clock, 
   DollarSign, 
@@ -132,7 +134,7 @@ const BudgetAutomationScreen = () => {
     }
   ]);
 
-  const [automationHistory] = useState<AutomationHistory[]>([
+  const [automationHistory, setAutomationHistory] = useState<AutomationHistory[]>([
     {
       id: 1,
       campaignName: "Luxury Homes - Orchard",
@@ -167,11 +169,59 @@ const BudgetAutomationScreen = () => {
     }
   ]);
 
+  // Locally controlled budgets so user can freely type before API persists
+  const [editableBudgets, setEditableBudgets] = useState<Record<string, number>>({});
+  // Locally controlled thresholds so user can edit smoothly
+  const [editableThresholds, setEditableThresholds] = useState<Record<string, number>>({});
+
+
+  const automation = useAutomation();
+  const [liveCampaigns, setLiveCampaigns] = useState<Record<string, {
+    campaignId: string;
+    campaignName: string;
+    status: 'active' | 'auto-paused';
+    lastPaused: string | null;
+    customerId: string;
+    reason?: string;
+    spent?: number;
+    budget?: number;
+  }>>({});
+
+  // Last counts fallback when stream does not yet populate liveCampaigns
+  const [lastCounts, setLastCounts] = useState<{ total: number; active: number; paused: number }>({ total: 0, active: 0, paused: 0 });
+
   // Safe localStorage access
   useEffect(() => {
     setSelectedCustomer("Real Estate Pro");
     setSelectedSubAccount("Singapore Properties");
+    // Hydrate last known data so UI doesn't flash to zero on navigation
+    try {
+      const cached = typeof window !== 'undefined' ? localStorage.getItem('budgetAutomation_liveCampaigns') : null;
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === 'object') {
+          setLiveCampaigns(parsed);
+        }
+      }
+      const cachedCounts = typeof window !== 'undefined' ? localStorage.getItem('budgetAutomation_lastCounts') : null;
+      if (cachedCounts) {
+        const parsedCounts = JSON.parse(cachedCounts);
+        if (parsedCounts && typeof parsedCounts === 'object') {
+          setLastCounts(parsedCounts);
+        }
+      }
+    } catch {}
   }, []);
+
+  // Debug: log live campaigns updates
+  useEffect(() => {
+    console.log('🔴 Live campaigns updated:', liveCampaigns);
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('budgetAutomation_liveCampaigns', JSON.stringify(liveCampaigns));
+      }
+    } catch {}
+  }, [liveCampaigns]);
 
   // Auto-refresh simulation
   useEffect(() => {
@@ -182,6 +232,200 @@ const BudgetAutomationScreen = () => {
 
     return () => clearInterval(interval);
   }, []);
+
+  // If provider has data, use it and skip local SSE
+  useEffect(() => {
+    if (automation?.liveCampaigns && Object.keys(automation.liveCampaigns).length > 0) {
+      setLiveCampaigns(automation.liveCampaigns as any);
+    }
+  }, [automation?.liveCampaigns]);
+
+  // Open Auto-Manage SSE stream locally only if provider is not connected/no data
+  useEffect(() => {
+    if (automation?.connected) return; // skip local SSE when global provider is active
+    try {
+      const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
+      const customerId = typeof window !== 'undefined' ? (localStorage.getItem('selectedSubAccount') || '') : '';
+      if (!mccId) return;
+      const thresholdParsed = parseInt(defaultThreshold || '');
+      const thresholdPercent = Number.isNaN(thresholdParsed) ? undefined : thresholdParsed;
+      const close = openAutoManageStream({
+        mccId,
+        customerId: customerId || undefined,
+        thresholdPercent,
+        onMessage: (data) => {
+          // Update a simple timestamp so existing header reflects freshness
+          setLastUpdated("Just now");
+          console.log('Auto-Manage SSE payload:', data);
+  const newItems: AutomationHistory[] = [];
+  
+  if (Array.isArray(data.paused)) {
+    data.paused.forEach((p, idx) => {
+      // ✅ Fix: Use campaign_id as string key
+      const campaignKey = String(p.campaign_id);
+      
+      setLiveCampaigns((prev) => ({
+        ...prev,
+        [campaignKey]: {
+          campaignId: campaignKey,
+          campaignName: p.campaign_name || `Campaign ${p.campaign_id}`,
+          customerId: p.customer_id,
+          status: 'auto-paused',
+          lastPaused: new Date(data.timestamp || Date.now()).toLocaleString(),
+          reason: p.reason,
+          spent: typeof (p as any).spent === 'number' ? (p as any).spent : prev[campaignKey]?.spent,
+          budget: typeof (p as any).budget === 'number' ? (p as any).budget : prev[campaignKey]?.budget,
+        }
+      }));
+              newItems.push({
+                id: Date.now() + idx,
+                campaignName: p.campaign_name || String(p.campaign_id),
+                action: 'Auto-paused',
+                reason: p.reason || 'Paused by automation',
+                timestamp: new Date(data.timestamp || Date.now()).toLocaleString(),
+                type: 'auto-pause',
+              });
+            });
+          }
+          if (Array.isArray(data.resumed)) {
+            data.resumed.forEach((r, idx) => {
+              // update live campaigns map
+              setLiveCampaigns((prev) => ({
+                ...prev,
+                [String(r.campaign_id)]: {
+                  campaignId: String(r.campaign_id),
+                  campaignName: r.campaign_name || String(r.campaign_id),
+                  customerId: r.customer_id,
+                  status: 'active',
+                  lastPaused: null,
+                  reason: r.reason,
+                  spent: typeof (r as any).spent === 'number' ? (r as any).spent : prev[String(r.campaign_id)]?.spent,
+                  budget: typeof (r as any).budget === 'number' ? (r as any).budget : prev[String(r.campaign_id)]?.budget,
+                }
+              }));
+              newItems.push({
+                id: Date.now() + 1000 + idx,
+                campaignName: r.campaign_name || String(r.campaign_id),
+                action: 'Auto-resumed',
+                reason: r.reason || 'Resumed by automation',
+                timestamp: new Date(data.timestamp || Date.now()).toLocaleString(),
+                type: 'auto-resume',
+              });
+            });
+          }
+          // update lastCounts fallback
+          const uniqueIds = new Set<string>();
+          (data.paused || []).forEach((p: any) => uniqueIds.add(String(p.campaign_id)));
+          (data.resumed || []).forEach((r: any) => uniqueIds.add(String(r.campaign_id)));
+          setLastCounts({
+            total: uniqueIds.size,
+            active: (data.resumed || []).length,
+            paused: (data.paused || []).length,
+          });
+          try {
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('budgetAutomation_lastCounts', JSON.stringify({
+                total: uniqueIds.size,
+                active: (data.resumed || []).length,
+                paused: (data.paused || []).length,
+              }));
+            }
+          } catch {}
+          if (Array.isArray(data.errors)) {
+            data.errors.forEach((e, idx) => {
+              newItems.push({
+                id: Date.now() + 2000 + idx,
+                campaignName: e?.campaign_name || 'All Campaigns',
+                action: 'Warning',
+                reason: e?.message || 'Automation reported an issue',
+                timestamp: new Date(data.timestamp || Date.now()).toLocaleString(),
+                type: 'threshold-warning',
+              });
+            });
+          }
+          if (newItems.length > 0) {
+            setAutomationHistory((prev) => {
+              const merged = [...newItems, ...prev];
+              // keep list from growing indefinitely
+              return merged.slice(0, 100);
+            });
+          }
+        },
+        onError: (err) => {
+          console.warn('Auto-Manage SSE error', err);
+        }
+      });
+      // Also do a one-time fetch to populate quickly if SSE not parsed yet
+      (async () => {
+        try {
+          const base = typeof window !== 'undefined' ? (window.location.origin.includes('localhost') ? 'http://127.0.0.1:8000' : 'http://127.0.0.1:8000') : 'http://127.0.0.1:8000';
+          const url = new URL(`${base}/campaign/auto_manage_campaigns`);
+          url.searchParams.set('mcc_id', mccId);
+          if (customerId) url.searchParams.set('customer_id', customerId);
+          if (typeof thresholdPercent === 'number') {
+            url.searchParams.set('threshold_percent', String(thresholdPercent));
+            url.searchParams.set('threshold', String(thresholdPercent));
+          }
+          const res = await fetch(url.toString());
+          if (!res.ok) return;
+          const data = await res.json();
+          console.log('Auto-Manage initial fetch:', data);
+          if (Array.isArray(data.paused)) {
+            data.paused.forEach((p: any) => {
+              const campaignKey = String(p.campaign_id);
+              setLiveCampaigns((prev) => ({
+                ...prev,
+                [campaignKey]: {
+                  campaignId: campaignKey,
+                  campaignName: p.campaign_name || `Campaign ${p.campaign_id}`,
+                  customerId: p.customer_id,
+                  status: 'auto-paused',
+                  lastPaused: new Date(data.timestamp || Date.now()).toLocaleString(),
+                  reason: p.reason,
+                  spent: typeof (p as any).spent === 'number' ? (p as any).spent : prev[campaignKey]?.spent,
+                  budget: typeof (p as any).budget === 'number' ? (p as any).budget : prev[campaignKey]?.budget,
+                }
+              }));
+            });
+          }
+          if (Array.isArray(data.resumed)) {
+            data.resumed.forEach((r: any) => {
+              const campaignKey = String(r.campaign_id);
+              setLiveCampaigns((prev) => ({
+                ...prev,
+                [campaignKey]: {
+                  campaignId: campaignKey,
+                  campaignName: r.campaign_name || `Campaign ${r.campaign_id}`,
+                  customerId: r.customer_id,
+                  status: 'active',
+                  lastPaused: null,
+                  reason: r.reason,
+                  spent: typeof (r as any).spent === 'number' ? (r as any).spent : prev[campaignKey]?.spent,
+                  budget: typeof (r as any).budget === 'number' ? (r as any).budget : prev[campaignKey]?.budget,
+                }
+              }));
+            });
+          }
+          const uniqueIds = new Set<string>();
+          (data.paused || []).forEach((p: any) => uniqueIds.add(String(p.campaign_id)));
+          (data.resumed || []).forEach((r: any) => uniqueIds.add(String(r.campaign_id)));
+          setLastCounts({ total: uniqueIds.size, active: (data.resumed || []).length, paused: (data.paused || []).length });
+          try {
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('budgetAutomation_lastCounts', JSON.stringify({
+                total: uniqueIds.size,
+                active: (data.resumed || []).length,
+                paused: (data.paused || []).length,
+              }));
+            }
+          } catch {}
+        } catch {}
+      })();
+      return () => close();
+    } catch (e) {
+      console.warn('Failed to open auto-manage stream', e);
+    }
+  }, [automation?.connected]);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -225,12 +469,13 @@ const BudgetAutomationScreen = () => {
 
   // User control handlers (these will be API calls)
   const handleThresholdChange = (campaignId: string, threshold: number) => {
+    setEditableThresholds(prev => ({ ...prev, [campaignId]: isNaN(threshold) ? 0 : threshold }));
     setCampaigns(campaigns.map(campaign => 
       campaign.id === campaignId 
         ? { ...campaign, threshold }
         : campaign
     ));
-    // TODO: API call to update threshold
+    // TODO: API call to update threshold can be added here when backend ready
     console.log(`API: Update threshold for ${campaignId} to ${threshold}%`);
   };
 
@@ -249,14 +494,22 @@ const BudgetAutomationScreen = () => {
     console.log("API: Emergency pause all campaigns");
   };
 
-  const handleBudgetChange = (campaignId: string, budget: number) => {
+  const handleBudgetChange = async (campaignId: string, budget: number, campaignName?: string) => {
+    // update local input state immediately to allow free typing
+    setEditableBudgets(prev => ({ ...prev, [campaignId]: isNaN(budget) ? 0 : budget }));
     setCampaigns(campaigns.map(campaign => 
       campaign.id === campaignId 
         ? { ...campaign, monthlyBudget: budget }
         : campaign
     ));
-    // TODO: API call to update budget
-    console.log(`API: Update budget for ${campaignId} to $${budget}`);
+    try {
+      const { mccId, customerId } = getRequiredIds();
+      const name = campaignName || campaigns.find(c => c.id === campaignId)?.name || '';
+      if (!name) return;
+      await adjustCampaignBudget({ mccId, customerId, campaignName: name, newBudget: budget });
+    } catch (e) {
+      console.warn('Failed to adjust budget', e);
+    }
   };
 
   return (
@@ -408,7 +661,7 @@ const BudgetAutomationScreen = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs lg:text-sm text-gray-600">Total Campaigns</p>
-                    <p className="text-xl lg:text-2xl font-semibold text-gray-800">{campaigns.length}</p>
+                    <p className="text-xl lg:text-2xl font-semibold text-gray-800">{Object.keys(liveCampaigns).length || lastCounts.total}</p>
                   </div>
                   <div className="p-2 bg-blue-100 rounded-lg">
                     <DollarSign className="w-4 h-4 lg:w-6 lg:h-6 text-blue-600" />
@@ -423,7 +676,7 @@ const BudgetAutomationScreen = () => {
                   <div>
                     <p className="text-xs lg:text-sm text-gray-600">Active</p>
                     <p className="text-xl lg:text-2xl font-semibold text-green-600">
-                      {campaigns.filter(c => c.status === "active").length}
+                      {Object.values(liveCampaigns).filter(c => c.status === 'active').length || lastCounts.active}
                     </p>
                   </div>
                   <div className="p-2 bg-green-100 rounded-lg">
@@ -439,7 +692,7 @@ const BudgetAutomationScreen = () => {
                   <div>
                     <p className="text-xs lg:text-sm text-gray-600">Auto-Paused</p>
                     <p className="text-xl lg:text-2xl font-semibold text-yellow-600">
-                      {campaigns.filter(c => c.status === "auto-paused").length}
+                      {Object.values(liveCampaigns).filter(c => c.status === 'auto-paused').length || lastCounts.paused}
                     </p>
                   </div>
                   <div className="p-2 bg-yellow-100 rounded-lg">
@@ -455,7 +708,7 @@ const BudgetAutomationScreen = () => {
                   <div>
                     <p className="text-xs lg:text-sm text-gray-600">Exceeded</p>
                     <p className="text-xl lg:text-2xl font-semibold text-red-600">
-                      {campaigns.filter(c => c.status === "budget-exceeded").length}
+                      {0}
                     </p>
                   </div>
                   <div className="p-2 bg-red-100 rounded-lg">
@@ -481,10 +734,23 @@ const BudgetAutomationScreen = () => {
                   <TabsTrigger value="history" className="text-xs lg:text-sm">Automation History</TabsTrigger>
                 </TabsList>
                 
-                {/* Campaigns Tab */}
+                {/* Campaigns Tab - Render only live SSE campaigns (static fallback commented out) */}
                 <TabsContent value="campaigns" className="space-y-4">
-                  {campaigns.map((campaign) => {
-                    const percentage = calculatePercentage(campaign.currentSpend, campaign.monthlyBudget);
+                  {Object.keys(liveCampaigns).length > 0 && Object.values(liveCampaigns).map((lc) => ({
+                    id: lc.campaignId,
+                    name: lc.campaignName,
+                    monthlyBudget: typeof lc.budget === 'number' ? lc.budget : 0,
+                    currentSpend: typeof lc.spent === 'number' ? lc.spent : 0,
+                    status: lc.status === 'auto-paused' ? 'auto-paused' : 'active',
+                    autoPauseEnabled: true,
+                    autoResumeEnabled: true,
+                    threshold: parseInt(defaultThreshold),
+                    lastPaused: lc.lastPaused,
+                    nextResumeDate: null,
+                    dailySpend: 0,
+                    predictedExhaustion: null,
+                  })).map((campaign) => {
+                    const percentage = campaign.monthlyBudget > 0 ? calculatePercentage(campaign.currentSpend, campaign.monthlyBudget) : 0;
                     
                     return (
                       <div key={campaign.id} className="border border-gray-100 rounded-lg p-4 space-y-4">
@@ -550,9 +816,12 @@ const BudgetAutomationScreen = () => {
                               <Label className="text-xs text-gray-600 whitespace-nowrap">Threshold:</Label>
                               <Input
                                 type="number"
-                                value={campaign.threshold}
-                                onChange={(e) => handleThresholdChange(campaign.id, parseInt(e.target.value))}
-                                min="50"
+                                value={editableThresholds[campaign.id] ?? campaign.threshold}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value === '' ? 0 : Number(e.target.value);
+                                  handleThresholdChange(campaign.id, Number.isNaN(nextVal) ? 0 : nextVal);
+                                }}
+                                min="0"
                                 max="100"
                                 className="w-16 h-8 text-xs bg-white border-gray-200"
                               />
@@ -565,25 +834,40 @@ const BudgetAutomationScreen = () => {
                               <Input
                                 type="number"
                                 value={campaign.monthlyBudget}
-                                onChange={(e) => handleBudgetChange(campaign.id, parseInt(e.target.value))}
-                                min="100"
+                                onChange={(e) => handleBudgetChange(campaign.id, parseInt(e.target.value || '0'), campaign.name)}
+                               
                                 className="w-20 h-8 text-xs bg-white border-gray-200"
                               />
                               <span className="text-xs text-gray-600">$</span>
                             </div> */}
+                            <div className="flex items-center space-x-2">
+                              <Label className="text-xs text-gray-600 whitespace-nowrap">Budget:</Label>
+                              <Input
+                                type="number"
+                                value={editableBudgets[campaign.id] ?? campaign.monthlyBudget}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value === '' ? 0 : Number(e.target.value);
+                                  handleBudgetChange(campaign.id, Number.isNaN(nextVal) ? 0 : nextVal, campaign.name);
+                                }}
+                                min="0"
+                                className="w-20 h-8 text-xs bg-white border-gray-200"
+                              />
+                              <span className="text-xs text-gray-600">$</span>
+                            </div>
+
                           </div>
                         </div>
                       </div>
                     );
                   })}
 
-                  {campaigns.length === 0 && (
+                  {Object.keys(liveCampaigns).length === 0 && (
                     <div className="text-center py-8">
-                      <div className="w-16 h-16 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                      {/* <div className="w-16 h-16 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-4">
                         <DollarSign className="w-8 h-8 text-gray-400" />
-                      </div>
+                      </div> */}
                       <h3 className="text-gray-800 font-medium mb-2">No Campaigns Found</h3>
-                      <p className="text-gray-600 text-sm">Connect your Google Ads account to see campaigns.</p>
+                      <p className="text-gray-600 text-sm">Waiting for automation data...</p>
                     </div>
                   )}
                 </TabsContent>

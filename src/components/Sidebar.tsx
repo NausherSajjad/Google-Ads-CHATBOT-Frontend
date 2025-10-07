@@ -383,6 +383,12 @@ const getActiveItemFromPath = (pathname: string): string => {
     localStorage.removeItem('googleUser');
     localStorage.removeItem('selectedCustomer');
     localStorage.removeItem('selectedSubAccount');
+    try {
+      // Clear auth cookie so middleware blocks protected routes
+      document.cookie = 'auth=; path=/; max-age=0';
+    } catch (e) {
+      console.warn('Failed clearing auth cookie', e);
+    }
     router.push('/login');
     setShowUserMenu(false);
   };

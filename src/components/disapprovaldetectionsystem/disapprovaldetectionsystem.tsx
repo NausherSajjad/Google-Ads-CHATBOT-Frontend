@@ -1,8 +1,9 @@
 "use client";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import Sidebar from "@/components/Sidebar";
+import { openDisapprovalDetectionStream, DisapprovalAlert } from "@/lib/api";
 import { 
   Bell,
   AlertTriangle, 
@@ -24,54 +25,61 @@ interface SimpleAlert {
 
 const DisapprovalDetectionScreen = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [alerts, setAlerts] = useState<SimpleAlert[]>([]);
+  const [liveAlerts, setLiveAlerts] = useState<DisapprovalAlert[]>([]);
+  const [connected, setConnected] = useState(false);
   
-  const [alerts, setAlerts] = useState<SimpleAlert[]>([
-    {
-      id: "1",
-      type: "ad",
-      campaignName: "Luxury Condos - Orchard",
-      itemName: "Premium Condo Ad",
-      reason: "Ad disapproved - Misleading content policy violation",
-      timestamp: "2 hours ago",
-      status: "new"
-    },
-    {
-      id: "2",
-      type: "keyword",
-      campaignName: "Downtown Properties", 
-      itemName: "cheap singapore homes",
-      reason: "Keyword disapproved - Policy violation detected",
-      timestamp: "4 hours ago",
-      status: "new"
-    },
-    {
-      id: "3",
-      type: "extension",
-      campaignName: "Commercial Properties",
-      itemName: "Sitelink Extension",
-      reason: "Extension disapproved - Prohibited content found",
-      timestamp: "6 hours ago",
-      status: "seen"
-    },
-    {
-      id: "4",
-      type: "ad",
-      campaignName: "Tampines Housing",
-      itemName: "HDB Sales Ad",
-      reason: "Landing page not working - Destination issue",
-      timestamp: "1 day ago",
-      status: "seen"
-    },
-    {
-      id: "5",
-      type: "keyword",
-      campaignName: "Orchard Properties",
-      itemName: "guaranteed approval loan",
-      reason: "Keyword violates financial services policy",
-      timestamp: "1 day ago",
-      status: "seen"
+  // Static fallback commented out per request (keep for future reference)
+  // const staticAlerts: SimpleAlert[] = [
+  //   { id: "1", type: "ad", campaignName: "Luxury Condos - Orchard", itemName: "Premium Condo Ad", reason: "Ad disapproved - Misleading content policy violation", timestamp: "2 hours ago", status: "new" },
+  //   { id: "2", type: "keyword", campaignName: "Downtown Properties", itemName: "cheap singapore homes", reason: "Keyword disapproved - Policy violation detected", timestamp: "4 hours ago", status: "new" },
+  //   { id: "3", type: "extension", campaignName: "Commercial Properties", itemName: "Sitelink Extension", reason: "Extension disapproved - Prohibited content found", timestamp: "6 hours ago", status: "seen" },
+  //   { id: "4", type: "ad", campaignName: "Tampines Housing", itemName: "HDB Sales Ad", reason: "Landing page not working - Destination issue", timestamp: "1 day ago", status: "seen" },
+  //   { id: "5", type: "keyword", campaignName: "Orchard Properties", itemName: "guaranteed approval loan", reason: "Keyword violates financial services policy", timestamp: "1 day ago", status: "seen" }
+  // ];
+
+  // Convert live alerts to SimpleAlert format
+  const convertLiveAlerts = (liveAlerts: DisapprovalAlert[]): SimpleAlert[] => {
+    return liveAlerts.map((alert, index) => ({
+      id: `live_${alert.ad_id}_${index}`,
+      type: "ad" as const,
+      campaignName: `Campaign ${alert.campaign_id}`,
+      itemName: alert.name || `Ad ${alert.ad_id}`,
+      reason: alert.reasons.join(", "),
+      timestamp: "Just now",
+      status: "new" as const
+    }));
+  };
+
+  // Open SSE stream for disapproval detection
+  useEffect(() => {
+    try {
+      const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
+      if (!mccId) return;
+
+      const close = openDisapprovalDetectionStream({
+        mccId,
+        onMessage: (data) => {
+          console.log('Disapproval Detection SSE payload:', data);
+          setConnected(true);
+          if (data.disapproved_entities && data.disapproved_entities.length > 0) {
+            setLiveAlerts(data.disapproved_entities);
+          }
+        },
+        onError: (err) => {
+          console.warn('Disapproval Detection SSE error', err);
+          setConnected(false);
+        }
+      });
+
+      return () => close();
+    } catch (e) {
+      console.warn('Failed to open disapproval detection stream', e);
     }
-  ]);
+  }, []);
+
+  // Use live alerts; if none, show an explicit "no alerts" message (no static fallback)
+  const displayAlerts = liveAlerts.length > 0 ? convertLiveAlerts(liveAlerts) : [];
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -88,7 +96,7 @@ const DisapprovalDetectionScreen = () => {
 
 
 
-  const newAlertsCount = alerts.filter(a => a.status === 'new').length;
+  const newAlertsCount = displayAlerts.filter(a => a.status === 'new').length;
 
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -125,6 +133,12 @@ const DisapprovalDetectionScreen = () => {
               <p className="text-gray-600 mt-1 text-sm lg:text-base">Real-time notifications for policy violations</p>
             </div>
             <div className="flex items-center gap-4">
+              {connected && (
+                <Badge className="bg-blue-100 text-blue-700 border-blue-200">
+                  <Bell className="w-3 h-3 mr-1" />
+                  Live Monitoring
+                </Badge>
+              )}
               {newAlertsCount > 0 ? (
                 <Badge className="bg-red-100 text-red-700 border-red-200">
                   <Bell className="w-3 h-3 mr-1" />
@@ -148,7 +162,7 @@ const DisapprovalDetectionScreen = () => {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              {alerts.map((alert) => (
+              {displayAlerts.map((alert) => (
                 <div 
                   key={alert.id} 
                   className={`flex items-start gap-4 p-4 rounded-lg border transition-all duration-200 ${
@@ -195,7 +209,7 @@ const DisapprovalDetectionScreen = () => {
                 </div>
               ))}
 
-              {alerts.length === 0 && (
+              {displayAlerts.length === 0 && (
                 <div className="text-center py-12">
                   <div className="w-16 h-16 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-4">
                     <CheckCircle className="w-8 h-8 text-green-600" />

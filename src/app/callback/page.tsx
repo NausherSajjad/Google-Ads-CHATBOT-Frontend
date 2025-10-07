@@ -99,6 +99,12 @@ useEffect(() => {
 
     console.log("Saving user data to localStorage:", userData);
     localStorage.setItem('googleUser', JSON.stringify(userData));
+    try {
+      // Mark authenticated for middleware via non-HttpOnly cookie
+      document.cookie = `auth=1; path=/; max-age=${7 * 24 * 60 * 60}`;
+    } catch (e) {
+      console.warn('Failed setting auth cookie', e);
+    }
     
     console.log("Redirecting to /accounts...");
     router.push('/accounts');

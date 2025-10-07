@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Sidebar from "@/components/Sidebar";
+import { fetchKeywordOptimization } from "@/lib/api";
 import  NegativeKeywords from './negativekeywords'
 import { 
   DollarSign, 
@@ -38,6 +39,24 @@ interface Keyword {
   previousBid?: number;
 }
 
+interface CampaignKeywordItem {
+  keyword_id: string | number;
+  keyword_text?: string;
+  spent_usd?: number;
+  clicks?: number;
+  conversions?: number;
+  old_bid_usd?: number;
+  new_bid_usd?: number;
+  reason?: string;
+}
+
+interface CampaignResult {
+  campaign_id: string;
+  campaign_name: string;
+  paused_keywords: CampaignKeywordItem[];
+  bid_increased_keywords: CampaignKeywordItem[];
+}
+
 interface OptimizationHistory {
   id: number;
   keyword: string;
@@ -56,79 +75,24 @@ const KeywordOptimizerScreen = () => {
   const [masterOptimization, setMasterOptimization] = useState(true);
   const [optimizationMode, setOptimizationMode] = useState("balanced"); 
 
-  const [keywords, setKeywords] = useState<Keyword[]>([
-    {
-      id: "1",
-      keyword: "luxury condos singapore",
-      clicks: 245,
-      spend: 180.50,
-      conversions: 12,
-      cpc: 0.74,
-      conversionRate: 4.9,
-      status: "profitable",
-      aiAction: "Increased bid +15%",
-      lastOptimized: "2 hours ago",
-      currentBid: 0.85,
-      previousBid: 0.74
-    },
-    {
-      id: "2",
-      keyword: "cheap apartments",
-      clicks: 156,
-      spend: 89.30,
-      conversions: 1,
-      cpc: 0.57,
-      conversionRate: 0.6,
-      status: "unprofitable",
-      aiAction: "Auto-paused",
-      lastOptimized: "1 hour ago",
-      currentBid: 0.00,
-      previousBid: 0.57
-    },
-    {
-      id: "3",
-      keyword: "downtown office space",
-      clicks: 89,
-      spend: 67.20,
-      conversions: 3,
-      cpc: 0.75,
-      conversionRate: 3.4,
-      status: "monitoring",
-      aiAction: "Collecting data",
-      lastOptimized: "30 mins ago",
-      currentBid: 0.75
-    },
-    {
-      id: "4",
-      keyword: "orchard road properties",
-      clicks: 310,
-      spend: 234.50,
-      conversions: 18,
-      cpc: 0.76,
-      conversionRate: 5.8,
-      status: "profitable",
-      aiAction: "Increased bid +20%",
-      lastOptimized: "45 mins ago",
-      currentBid: 0.91,
-      previousBid: 0.76
-    },
-    {
-      id: "5",
-      keyword: "tampines hdb for sale",
-      clicks: 67,
-      spend: 45.80,
-      conversions: 0,
-      cpc: 0.68,
-      conversionRate: 0.0,
-      status: "unprofitable",
-      aiAction: "Decreased bid -30%",
-      lastOptimized: "15 mins ago",
-      currentBid: 0.48,
-      previousBid: 0.68
-    }
-  ]);
+  const [keywords, setKeywords] = useState<Keyword[]>([]);
+  const [campaignResults, setCampaignResults] = useState<CampaignResult[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [spendThreshold, setSpendThreshold] = useState(50);
+  const [clickThreshold, setClickThreshold] = useState(50);
+  const [editableKeywordThresholds, setEditableKeywordThresholds] = useState<Record<string, { spend: number; clicks: number }>>({});
+  const [pausedCount, setPausedCount] = useState(0);
+  const [increasedCount, setIncreasedCount] = useState(0);
+  const [totalClicks, setTotalClicks] = useState(0);
+  const [totalConversions, setTotalConversions] = useState(0);
+  const [totalSpend, setTotalSpend] = useState(0);
 
-  const [optimizationHistory] = useState<OptimizationHistory[]>([
+  // Persist keyword optimization data across navigation (TTL cache)
+  const CACHE_KEY = 'keywordOpt_cache_v1';
+  const TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+  const [optimizationHistory, setOptimizationHistory] = useState<OptimizationHistory[]>([
     {
       id: 1,
       keyword: "luxury condos singapore",
@@ -174,6 +138,217 @@ const KeywordOptimizerScreen = () => {
 
     return () => clearInterval(interval);
   }, []);
+
+  // Hydrate from cache on mount so UI doesn't blank on navigation
+  useEffect(() => {
+    try {
+      if (typeof window === 'undefined') return;
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (!cached) return;
+      const parsed = JSON.parse(cached);
+      if (!parsed || !parsed.ts || Date.now() - parsed.ts > TTL_MS) return;
+      if (Array.isArray(parsed.keywords)) setKeywords(parsed.keywords);
+      if (Array.isArray(parsed.campaignResults)) setCampaignResults(parsed.campaignResults);
+      if (typeof parsed.pausedCount === 'number') setPausedCount(parsed.pausedCount);
+      if (typeof parsed.increasedCount === 'number') setIncreasedCount(parsed.increasedCount);
+      if (typeof parsed.totalClicks === 'number') setTotalClicks(parsed.totalClicks);
+      if (typeof parsed.totalConversions === 'number') setTotalConversions(parsed.totalConversions);
+      if (typeof parsed.totalSpend === 'number') setTotalSpend(parsed.totalSpend);
+    } catch {}
+  }, []);
+
+  // Initial fetch from backend and whenever thresholds change (explicit trigger could be added later)
+  useEffect(() => {
+    let isCancelled = false;
+    const run = async () => {
+      try {
+        setIsLoading(true);
+        setError(null);
+        const data = await fetchKeywordOptimization({ spendThreshold, clickThreshold });
+        if (isCancelled) return;
+        // Map checked_keywords to existing UI model (if present)
+        const mapped: Keyword[] = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.map((k: any) => ({
+          id: String(k.keyword_id),
+          keyword: k.keyword,
+          clicks: k.clicks,
+          spend: k.spent_usd,
+          conversions: k.conversions,
+          cpc: k.clicks > 0 ? Number((k.spent_usd / k.clicks).toFixed(2)) : 0,
+          conversionRate: k.clicks > 0 ? Number(((k.conversions / k.clicks) * 100).toFixed(1)) : 0,
+          status: k.action === 'Paused' ? 'paused' : (k.action?.toLowerCase().includes('increase') ? 'profitable' : (k.action === 'None' ? 'monitoring' : 'monitoring')),
+          aiAction: k.action || 'None',
+          lastOptimized: new Date().toLocaleString(),
+          currentBid: k.bid_usd || 0,
+        })) : [];
+        setKeywords(mapped);
+        // Support campaign-level results (if present)
+        if (Array.isArray((data as any).campaigns)) {
+          setCampaignResults((data as any).campaigns as CampaignResult[]);
+          // Append to Optimization History from campaign-level reasons
+          const newItems: OptimizationHistory[] = [];
+          ((data as any).campaigns as CampaignResult[]).forEach((c) => {
+            (c.paused_keywords || []).forEach((k, idx) => {
+              newItems.push({
+                id: Date.now() + idx,
+                keyword: String(k.keyword_text || k.keyword_id),
+                action: "Paused keyword",
+                reason: k.reason || "Paused by optimization",
+                timestamp: new Date().toLocaleString(),
+                type: "pause-keyword",
+              });
+            });
+            (c.bid_increased_keywords || []).forEach((k, idx) => {
+              const oldBid = k.old_bid_usd !== undefined ? `$${k.old_bid_usd}` : undefined;
+              const newBid = k.new_bid_usd !== undefined ? `$${k.new_bid_usd}` : undefined;
+              newItems.push({
+                id: Date.now() + 1000 + idx,
+                keyword: String(k.keyword_text || k.keyword_id),
+                action: "Bid increased",
+                reason: k.reason || "Bid increased by optimization",
+                timestamp: new Date().toLocaleString(),
+                type: "bid-increase",
+                bidChange: oldBid && newBid ? `${oldBid} → ${newBid}` : undefined,
+              });
+            });
+          });
+          if (newItems.length > 0) {
+            setOptimizationHistory((prev) => {
+              const combined = [...newItems, ...prev];
+              return combined.slice(0, 100);
+            });
+          }
+        } else {
+          setCampaignResults([]);
+        }
+        // Aggregate totals
+        const pausedCt = Array.isArray((data as any).paused_keywords) ? (data as any).paused_keywords.length : 0;
+        const increasedCt = Array.isArray((data as any).bid_increased_keywords) ? (data as any).bid_increased_keywords.length : 0;
+        setPausedCount(pausedCt);
+        setIncreasedCount(increasedCt);
+        const clicksSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.clicks || 0), 0) : 0;
+        const convSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.conversions || 0), 0) : 0;
+        const spendSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.spent_usd || 0), 0) : 0;
+        setTotalClicks(clicksSum);
+        setTotalConversions(convSum);
+        setTotalSpend(Number(spendSum.toFixed(2)));
+        setLastUpdated("Just now");
+
+        // Persist to cache
+        try {
+          if (typeof window !== 'undefined') {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({
+              ts: Date.now(),
+              keywords: mapped,
+              campaignResults: Array.isArray((data as any).campaigns) ? (data as any).campaigns : [],
+              pausedCount: pausedCt,
+              increasedCount: increasedCt,
+              totalClicks: clicksSum,
+              totalConversions: convSum,
+              totalSpend: Number(spendSum.toFixed(2)),
+            }));
+          }
+        } catch {}
+      } catch (e: any) {
+        if (isCancelled) return;
+        setError(e?.message || 'Failed to load keyword optimization');
+      } finally {
+        if (!isCancelled) setIsLoading(false);
+      }
+    };
+    run();
+    return () => { isCancelled = true; };
+  }, [spendThreshold, clickThreshold]);
+
+  // Auto-refresh every 20s to simulate live updates (until SSE endpoint is available)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      // trigger by changing a noop state or re-running fetch
+      (async () => {
+        try {
+          const data = await fetchKeywordOptimization({ spendThreshold, clickThreshold });
+          const mapped: Keyword[] = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.map((k: any) => ({
+            id: String(k.keyword_id),
+            keyword: k.keyword,
+            clicks: k.clicks,
+            spend: k.spent_usd,
+            conversions: k.conversions,
+            cpc: k.clicks > 0 ? Number((k.spent_usd / k.clicks).toFixed(2)) : 0,
+            conversionRate: k.clicks > 0 ? Number(((k.conversions / k.clicks) * 100).toFixed(1)) : 0,
+            status: k.action === 'Paused' ? 'paused' : (k.action?.toLowerCase().includes('increase') ? 'profitable' : (k.action === 'None' ? 'monitoring' : 'monitoring')),
+            aiAction: k.action || 'None',
+            lastOptimized: new Date().toLocaleString(),
+            currentBid: k.bid_usd || 0,
+          })) : [];
+          setKeywords(mapped);
+          if (Array.isArray((data as any).campaigns)) {
+            setCampaignResults((data as any).campaigns as CampaignResult[]);
+            const newItems: OptimizationHistory[] = [];
+            ((data as any).campaigns as CampaignResult[]).forEach((c) => {
+              (c.paused_keywords || []).forEach((k, idx) => {
+                newItems.push({
+                  id: Date.now() + idx,
+                  keyword: String(k.keyword_text || k.keyword_id),
+                  action: "Paused keyword",
+                  reason: k.reason || "Paused by optimization",
+                  timestamp: new Date().toLocaleString(),
+                  type: "pause-keyword",
+                });
+              });
+              (c.bid_increased_keywords || []).forEach((k, idx) => {
+                const oldBid = k.old_bid_usd !== undefined ? `$${k.old_bid_usd}` : undefined;
+                const newBid = k.new_bid_usd !== undefined ? `$${k.new_bid_usd}` : undefined;
+                newItems.push({
+                  id: Date.now() + 1000 + idx,
+                  keyword: String(k.keyword_text || k.keyword_id),
+                  action: "Bid increased",
+                  reason: k.reason || "Bid increased by optimization",
+                  timestamp: new Date().toLocaleString(),
+                  type: "bid-increase",
+                  bidChange: oldBid && newBid ? `${oldBid} → ${newBid}` : undefined,
+                });
+              });
+            });
+            if (newItems.length > 0) {
+              setOptimizationHistory((prev) => {
+                const combined = [...newItems, ...prev];
+                return combined.slice(0, 100);
+              });
+            }
+          } else {
+            setCampaignResults([]);
+          }
+          const pausedCt = Array.isArray((data as any).paused_keywords) ? (data as any).paused_keywords.length : 0;
+          const increasedCt = Array.isArray((data as any).bid_increased_keywords) ? (data as any).bid_increased_keywords.length : 0;
+          setPausedCount(pausedCt);
+          setIncreasedCount(increasedCt);
+          const clicksSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.clicks || 0), 0) : 0;
+          const convSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.conversions || 0), 0) : 0;
+          const spendSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.spent_usd || 0), 0) : 0;
+          setTotalClicks(clicksSum);
+          setTotalConversions(convSum);
+          setTotalSpend(Number(spendSum.toFixed(2)));
+          setLastUpdated("Just now");
+
+          // Persist refresh to cache
+          try {
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(CACHE_KEY, JSON.stringify({
+                ts: Date.now(),
+                keywords: mapped,
+                campaignResults: Array.isArray((data as any).campaigns) ? (data as any).campaigns : [],
+                pausedCount: pausedCt,
+                increasedCount: increasedCt,
+                totalClicks: clicksSum,
+                totalConversions: convSum,
+                totalSpend: Number(spendSum.toFixed(2)),
+              }));
+            }
+          } catch {}
+        } catch {}
+      })();
+    }, 20000);
+    return () => clearInterval(interval);
+  }, [spendThreshold, clickThreshold]);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -281,6 +456,42 @@ const KeywordOptimizerScreen = () => {
             </div>
           </div>
 
+          {/* Simple threshold controls (no layout change to main cards) */}
+          {/* <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+            <Card className="bg-white border-gray-100">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs lg:text-sm text-gray-600">Spend Threshold</p>
+                    <input
+                      type="number"
+                      className="mt-1 w-24 px-2 py-1 border border-gray-200 rounded text-sm"
+                      value={spendThreshold}
+                      onChange={(e) => setSpendThreshold(parseInt(e.target.value || '0'))}
+                      min={0}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="bg-white border-gray-100">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs lg:text-sm text-gray-600">Click Threshold</p>
+                    <input
+                      type="number"
+                      className="mt-1 w-24 px-2 py-1 border border-gray-200 rounded text-sm"
+                      value={clickThreshold}
+                      onChange={(e) => setClickThreshold(parseInt(e.target.value || '0'))}
+                      min={0}
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div> */}
+
           {/* <Card className="shadow-sm bg-white border-gray-100">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-gray-800 text-lg">
@@ -356,10 +567,8 @@ const KeywordOptimizerScreen = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs lg:text-sm text-gray-600">Profitable</p>
-                    <p className="text-xl lg:text-2xl font-semibold text-green-600">
-                      {keywords.filter(k => k.status === "profitable").length}
-                    </p>
+                    <p className="text-xs lg:text-sm text-gray-600">Paused Keywords</p>
+                    <p className="text-xl lg:text-2xl font-semibold text-yellow-600">{pausedCount}</p>
                   </div>
                   <div className="p-2 bg-green-100 rounded-lg">
                     <Target className="w-4 h-4 lg:w-6 lg:h-6 text-green-600" />
@@ -372,10 +581,8 @@ const KeywordOptimizerScreen = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs lg:text-sm text-gray-600">Monitoring</p>
-                    <p className="text-xl lg:text-2xl font-semibold text-yellow-600">
-                      {keywords.filter(k => k.status === "monitoring").length}
-                    </p>
+                    <p className="text-xs lg:text-sm text-gray-600">Bid Increased</p>
+                    <p className="text-xl lg:text-2xl font-semibold text-green-600">{increasedCount}</p>
                   </div>
                   <div className="p-2 bg-yellow-100 rounded-lg">
                     <Activity className="w-4 h-4 lg:w-6 lg:h-6 text-yellow-600" />
@@ -388,10 +595,10 @@ const KeywordOptimizerScreen = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs lg:text-sm text-gray-600">Unprofitable</p>
-                    <p className="text-xl lg:text-2xl font-semibold text-red-600">
-                      {keywords.filter(k => k.status === "unprofitable").length}
-                    </p>
+                    <p className="text-xs lg:text-sm text-gray-600">Totals</p>
+                    <p className="text-xs text-gray-700">Clicks: <span className="font-semibold">{totalClicks}</span></p>
+                    <p className="text-xs text-gray-700">Conversions: <span className="font-semibold">{totalConversions}</span></p>
+                    <p className="text-xs text-gray-700">Spend: <span className="font-semibold">${totalSpend}</span></p>
                   </div>
                   <div className="p-2 bg-red-100 rounded-lg">
                     <AlertTriangle className="w-4 h-4 lg:w-6 lg:h-6 text-red-600" />
@@ -420,6 +627,12 @@ const KeywordOptimizerScreen = () => {
                 
                 {/* Keywords Tab */}
                 <TabsContent value="keywords" className="space-y-4">
+                  {isLoading && (
+                    <div className="text-center text-sm text-gray-500">Loading keyword optimization...</div>
+                  )}
+                  {error && (
+                    <div className="text-center text-sm text-red-600">{error}</div>
+                  )}
                   {keywords.map((keyword) => (
                     <div key={keyword.id} className={`border-l-4 rounded-lg p-4 ${getStatusColor(keyword.status)}`}>
                       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -429,7 +642,7 @@ const KeywordOptimizerScreen = () => {
                             {getStatusBadge(keyword.status)}
                           </div>
                           
-                          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 text-xs lg:text-sm">
+                          <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 text-xs lg:text-sm">
                             <div>
                               <span className="text-gray-500">Clicks:</span>
                               <div className="font-medium">{keyword.clicks}</div>
@@ -457,6 +670,41 @@ const KeywordOptimizerScreen = () => {
                                 )}
                               </div>
                             </div>
+                            {/* Per-keyword thresholds (UI-only) commented out per request
+                            <div className="space-y-1">
+                              <span className="text-gray-500">Thresholds:</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-gray-500">Spend</span>
+                                <input
+                                  type="number"
+                                  className="w-16 px-2 py-1 border border-gray-200 rounded text-xs"
+                                  value={(editableKeywordThresholds[keyword.id]?.spend ?? spendThreshold) as number}
+                                  onChange={(e) => {
+                                    const next = Number(e.target.value || 0);
+                                    setEditableKeywordThresholds(prev => ({
+                                      ...prev,
+                                      [keyword.id]: { spend: Number.isNaN(next) ? 0 : next, clicks: prev[keyword.id]?.clicks ?? clickThreshold }
+                                    }));
+                                  }}
+                                  min={0}
+                                />
+                                <span className="text-gray-500">Clicks</span>
+                                <input
+                                  type="number"
+                                  className="w-16 px-2 py-1 border border-gray-200 rounded text-xs"
+                                  value={(editableKeywordThresholds[keyword.id]?.clicks ?? clickThreshold) as number}
+                                  onChange={(e) => {
+                                    const next = Number(e.target.value || 0);
+                                    setEditableKeywordThresholds(prev => ({
+                                      ...prev,
+                                      [keyword.id]: { clicks: Number.isNaN(next) ? 0 : next, spend: prev[keyword.id]?.spend ?? spendThreshold }
+                                    }));
+                                  }}
+                                  min={0}
+                                />
+                              </div>
+                            </div>
+                            */}
                           </div>
                         </div>
 
@@ -464,6 +712,52 @@ const KeywordOptimizerScreen = () => {
                       </div>
                     </div>
                   ))}
+
+                  {/* Campaign-level results (paused/increased) */}
+                  {campaignResults.length > 0 && (
+                    <div className="space-y-4">
+                      {campaignResults.map((c) => (
+                        <div key={c.campaign_id} className="border rounded-lg p-4 bg-white">
+                          <div className="flex items-center justify-between mb-3">
+                            <h3 className="font-medium text-gray-800 text-sm lg:text-base">{c.campaign_name}</h3>
+                            <span className="text-xs text-gray-500">Campaign ID: {c.campaign_id}</span>
+                          </div>
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-2">Paused Keywords</p>
+                              {c.paused_keywords && c.paused_keywords.length > 0 ? (
+                                <ul className="space-y-2">
+                                  {c.paused_keywords.map((k) => (
+                                    <li key={String(k.keyword_id)} className="text-xs text-gray-700 flex justify-between">
+                                      <span className="truncate mr-2">{k.keyword_text}</span>
+                                      <span className="text-gray-500">${k.spent_usd ?? 0} · {k.clicks ?? 0} clicks · {k.conversions ?? 0} conv</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="text-xs text-gray-500">None</p>
+                              )}
+                            </div>
+                            <div>
+                              <p className="text-xs font-semibold text-gray-700 mb-2">Bid Increased</p>
+                              {c.bid_increased_keywords && c.bid_increased_keywords.length > 0 ? (
+                                <ul className="space-y-2">
+                                  {c.bid_increased_keywords.map((k) => (
+                                    <li key={String(k.keyword_id)} className="text-xs text-gray-700 flex justify-between">
+                                      <span className="truncate mr-2">{k.keyword_text}</span>
+                                      <span className="text-gray-500">{k.old_bid_usd ? `$${k.old_bid_usd} → ` : ''}{k.new_bid_usd ? `$${k.new_bid_usd}` : ''}{k.conversions !== undefined ? ` · ${k.conversions} conv` : ''}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="text-xs text-gray-500">None</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </TabsContent>
 
                 {/* History Tab */}
