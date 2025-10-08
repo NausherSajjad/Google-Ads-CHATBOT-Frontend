@@ -259,16 +259,63 @@ export async function fetchKeywordOptimization({
         url.searchParams.set('customer_id', customerId);
     } catch {}
     url.searchParams.set('spend_threshold', String(spendThreshold));
-    url.searchParams.set('click_threshold', String(clickThreshold));
+    // url.searchParams.set('click_threshold', String(clickThreshold)); // commented per request: only send spend threshold
     // also include unified 'threshold' for compatibility if backend reads a single threshold
-    url.searchParams.set('threshold', String(spendThreshold));
+    // url.searchParams.set('threshold', String(spendThreshold));
 
+    // Debug: confirm final URL
+    try { console.log('Keyword Optimization URL:', url.toString()); } catch {}
     const res = await fetch(url.toString(), { method: 'GET', headers: { 'Content-Type': 'application/json' } });
     if (!res.ok) {
         const err = await res.text();
+        try { console.error('Keyword Optimization API error:', res.status, err); } catch {}
         throw new Error(err || 'Failed to fetch keyword optimization data');
     }
-    return res.json();
+    const json = await res.json();
+    try { console.log('Keyword Optimization API ok:', json); } catch {}
+    return json;
+}
+
+// Keyword Optimization SSE (stream)
+export interface KeywordOptimizationStreamPayload {
+  customer_id?: string;
+  campaigns?: any[]; // campaign-level results with paused_keywords/bid_increased_keywords
+  checked_keywords?: KeywordOptimizationCheckedKeyword[];
+  errors?: any[];
+}
+
+export function openKeywordOptimizationStream({
+  mccId,
+  customerId,
+  spendThreshold,
+  onMessage,
+  onError,
+}: {
+  mccId: string;
+  customerId?: string;
+  spendThreshold?: number;
+  onMessage: (data: KeywordOptimizationStreamPayload) => void;
+  onError?: (error: any) => void;
+}) {
+  const base = BASE_URL || 'http://127.0.0.1:8000';
+  const url = new URL(`${base}/campaign/keyword_optimization_stream`);
+  url.searchParams.set('mcc_id', mccId);
+  if (customerId) url.searchParams.set('customer_id', customerId);
+  if (typeof spendThreshold === 'number') url.searchParams.set('spend_threshold', String(spendThreshold));
+
+  const es = new EventSource(url.toString());
+  es.onmessage = (evt) => {
+    try {
+      const data: KeywordOptimizationStreamPayload = JSON.parse(evt.data);
+      onMessage(data);
+    } catch (e) {
+      onError?.(e);
+    }
+  };
+  es.onerror = (err) => {
+    onError?.(err);
+  };
+  return () => es.close();
 }
 
 export async function getBudgets(): Promise<BudgetsResponse> {

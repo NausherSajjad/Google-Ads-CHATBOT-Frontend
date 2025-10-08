@@ -176,6 +176,7 @@ const BudgetAutomationScreen = () => {
 
 
   const automation = useAutomation();
+  const [prevAutomationMap, setPrevAutomationMap] = useState<Record<string, { status: 'active' | 'auto-paused'; lastPaused: string | null }>>({});
   const [liveCampaigns, setLiveCampaigns] = useState<Record<string, {
     campaignId: string;
     campaignName: string;
@@ -239,6 +240,47 @@ const BudgetAutomationScreen = () => {
       setLiveCampaigns(automation.liveCampaigns as any);
     }
   }, [automation?.liveCampaigns]);
+
+  // When provider is connected, derive history items from changes in provider live data
+  useEffect(() => {
+    if (!automation?.connected) return;
+    const nextMap = automation.liveCampaigns as any as Record<string, { campaignId: string; campaignName: string; status: 'active' | 'auto-paused'; lastPaused: string | null; customerId: string; reason?: string; }>;
+    if (!nextMap) return;
+    const newItems: AutomationHistory[] = [];
+    Object.values(nextMap).forEach((c) => {
+      const prev = prevAutomationMap[c.campaignId];
+      if (!prev) {
+        // first sighting -> create informative entry
+        newItems.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          campaignName: c.campaignName,
+          action: c.status === 'auto-paused' ? 'Auto-paused' : 'Auto-resumed',
+          reason: c.reason || (c.status === 'auto-paused' ? 'Paused by automation' : 'Resumed by automation'),
+          timestamp: new Date().toLocaleString(),
+          type: c.status === 'auto-paused' ? 'auto-pause' : 'auto-resume',
+        });
+      } else if (prev.status !== c.status) {
+        newItems.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          campaignName: c.campaignName,
+          action: c.status === 'auto-paused' ? 'Auto-paused' : 'Auto-resumed',
+          reason: c.reason || (c.status === 'auto-paused' ? 'Paused by automation' : 'Resumed by automation'),
+          timestamp: new Date().toLocaleString(),
+          type: c.status === 'auto-paused' ? 'auto-pause' : 'auto-resume',
+        });
+      }
+    });
+    if (newItems.length > 0) {
+      setAutomationHistory((prev) => {
+        const merged = [...newItems, ...prev];
+        return merged.slice(0, 100);
+      });
+    }
+    // remember current snapshot for next diff
+    const snapshot: Record<string, { status: 'active' | 'auto-paused'; lastPaused: string | null }> = {};
+    Object.values(nextMap).forEach((c) => { snapshot[c.campaignId] = { status: c.status, lastPaused: c.lastPaused }; });
+    setPrevAutomationMap(snapshot);
+  }, [automation?.connected, automation?.liveCampaigns]);
 
   // Open Auto-Manage SSE stream locally only if provider is not connected/no data
   useEffect(() => {
@@ -655,7 +697,7 @@ const BudgetAutomationScreen = () => {
           </Card> */}
 
           {/* Stats Overview */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4">
             <Card className="bg-white border-gray-100">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
@@ -669,23 +711,6 @@ const BudgetAutomationScreen = () => {
                 </div>
               </CardContent>
             </Card>
-
-            <Card className="bg-white border-gray-100">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs lg:text-sm text-gray-600">Active</p>
-                    <p className="text-xl lg:text-2xl font-semibold text-green-600">
-                      {Object.values(liveCampaigns).filter(c => c.status === 'active').length || lastCounts.active}
-                    </p>
-                  </div>
-                  <div className="p-2 bg-green-100 rounded-lg">
-                    <CheckCircle className="w-4 h-4 lg:w-6 lg:h-6 text-green-600" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
             <Card className="bg-white border-gray-100">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
@@ -706,13 +731,13 @@ const BudgetAutomationScreen = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs lg:text-sm text-gray-600">Exceeded</p>
-                    <p className="text-xl lg:text-2xl font-semibold text-red-600">
-                      {0}
+                    <p className="text-xs lg:text-sm text-gray-600">Resumed</p>
+                    <p className="text-xl lg:text-2xl font-semibold text-green-600">
+                      {Object.values(liveCampaigns).filter(c => c.status === 'active').length || lastCounts.active}
                     </p>
                   </div>
-                  <div className="p-2 bg-red-100 rounded-lg">
-                    <AlertTriangle className="w-4 h-4 lg:w-6 lg:h-6 text-red-600" />
+                  <div className="p-2 bg-green-100 rounded-lg">
+                    <Play className="w-4 h-4 lg:w-6 lg:h-6 text-green-600" />
                   </div>
                 </div>
               </CardContent>
