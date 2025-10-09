@@ -279,7 +279,7 @@ export async function fetchKeywordOptimization({
 // Keyword Optimization SSE (stream)
 export interface KeywordOptimizationStreamPayload {
   customer_id?: string;
-  campaigns?: any[]; // campaign-level results with paused_keywords/bid_increased_keywords
+  campaigns?: any[]; 
   checked_keywords?: KeywordOptimizationCheckedKeyword[];
   errors?: any[];
 }

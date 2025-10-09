@@ -106,6 +106,10 @@ useEffect(() => {
       console.warn('Failed setting auth cookie', e);
     }
     
+    // Clear any stale account selections from previous sessions
+    localStorage.removeItem('selectedCustomer');
+    localStorage.removeItem('selectedSubAccount');
+    
     console.log("Redirecting to /accounts...");
     router.push('/accounts');
   } else {
