@@ -1,11 +1,12 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Sidebar from "@/components/Sidebar";
-import { fetchKeywordOptimization, openKeywordOptimizationStream } from "@/lib/api";
+import { } from "@/lib/api";
+import { useAutomation } from "@/app/AutomationProvider";
 import  NegativeKeywords from './negativekeywords'
 import { 
   DollarSign, 
@@ -69,25 +70,43 @@ interface OptimizationHistory {
 
 const KeywordOptimizerScreen = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [lastUpdated, setLastUpdated] = useState("3 mins ago");
   const [nextOptimization, setNextOptimization] = useState("2 mins");
   
   const [masterOptimization, setMasterOptimization] = useState(true);
   const [optimizationMode, setOptimizationMode] = useState("balanced"); 
 
-  const [keywords, setKeywords] = useState<Keyword[]>([]);
-  const [campaignResults, setCampaignResults] = useState<CampaignResult[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [spendThreshold, setSpendThreshold] = useState(10);
-  const [clickThreshold, setClickThreshold] = useState(50);
+  // const [keywords, setKeywords] = useState<Keyword[]>([]);
+  // const [campaignResults, setCampaignResults] = useState<CampaignResult[]>([]);
   const [editableKeywordThresholds, setEditableKeywordThresholds] = useState<Record<string, { spend: number; clicks: number }>>({});
-  const [pausedCount, setPausedCount] = useState(0);
-  const [increasedCount, setIncreasedCount] = useState(0);
-  const [totalClicks, setTotalClicks] = useState(0);
-  const [totalConversions, setTotalConversions] = useState(0);
-  const [totalSpend, setTotalSpend] = useState(0);
-  const [derivedTotalKeywords, setDerivedTotalKeywords] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const automation = useAutomation();
+
+// Use provider data directly
+const keywordData = automation?.keywordData || [];
+const campaignResults = automation?.campaignResults || [];
+const { pausedCount, increasedCount, totalClicks, totalConversions, totalSpend } = 
+  automation?.keywordStats || { pausedCount: 0, increasedCount: 0, totalClicks: 0, totalConversions: 0, totalSpend: 0 };
+const isConnected = automation?.keywordConnected || false;
+
+// Map provider data to display format
+const keywords: Keyword[] = useMemo(() => 
+  keywordData.map((k: any) => ({
+    id: String(k.keyword_id),
+    keyword: k.keyword_text || k.keyword,
+    clicks: k.clicks,
+    spend: k.spent_usd,
+    conversions: k.conversions,
+    cpc: k.clicks > 0 ? Number((k.spent_usd / k.clicks).toFixed(2)) : 0,
+    conversionRate: k.clicks > 0 ? Number(((k.conversions / k.clicks) * 100).toFixed(1)) : 0,
+    status: k.action === 'Paused' ? 'paused' : (k.action?.toLowerCase().includes('increase') ? 'profitable' : 'monitoring'),
+    aiAction: k.action || 'None',
+    lastOptimized: new Date().toLocaleString(),
+    currentBid: k.bid_usd || 0,
+  }))
+, [keywordData]);
 
   // Only show meaningful rows; keep UI intact
   const isMeaningfulKeyword = (k: any) => {
@@ -98,93 +117,28 @@ const KeywordOptimizerScreen = () => {
     return Boolean(name) && (clicks > 0 || spend > 0 || conv > 0);
   };
 
-  const updateSummaryFromSources = (sources: {
-    checked?: any[];
-    campaigns?: any[];
-  }) => {
-    const uniqueIds = new Set<string>();
-    let paused = 0;
-    let increased = 0;
-    let clicks = 0;
-    let conv = 0;
-    let spend = 0;
+  // Derived count from provider keywords
+  const derivedTotalKeywords = useMemo(() => {
+    return keywordData.length;
+  }, [keywordData]);
 
-    const checked = Array.isArray(sources.checked) ? sources.checked : [];
-    const checkedFiltered = checked.filter(isMeaningfulKeyword);
-    checkedFiltered.forEach((k: any) => {
-      uniqueIds.add(String(k.keyword_id));
-      clicks += Number(k.clicks || 0);
-      conv += Number(k.conversions || 0);
-      spend += Number(k.spent_usd || 0);
-      if (String(k.action).toLowerCase() === 'paused') paused += 1;
-      if (String(k.action || '').toLowerCase().includes('increase')) increased += 1;
-    });
+  // Static seed history commented out per request; initialize empty and let SSE populate via provider
+  const [optimizationHistory, setOptimizationHistory] = useState<OptimizationHistory[]>([]);
 
-    const campaigns = Array.isArray(sources.campaigns) ? sources.campaigns : [];
-    campaigns.forEach((c: any) => {
-      const pausedArr = Array.isArray(c?.paused_keywords) ? c.paused_keywords.filter(isMeaningfulKeyword) : [];
-      const incArr = Array.isArray(c?.bid_increased_keywords) ? c.bid_increased_keywords : [];
-      paused += pausedArr.length;
-      increased += incArr.length;
-      pausedArr.forEach((k: any) => uniqueIds.add(String(k.keyword_id)));
-      incArr.forEach((k: any) => uniqueIds.add(String(k.keyword_id)));
-    });
-
-    setPausedCount(paused);
-    setIncreasedCount(increased);
-    setTotalClicks(clicks);
-    setTotalConversions(conv);
-    setTotalSpend(Number(spend.toFixed(2)));
-    // total keywords = unique keyword ids seen
-    // If none, fall back to keywords state length to avoid flicker
-    if (uniqueIds.size > 0) {
-      setDerivedTotalKeywords(uniqueIds.size);
-    } else {
-      setDerivedTotalKeywords(0);
-    }
-  };
-
-  // Persist keyword optimization data across navigation (TTL cache)
-  const CACHE_KEY = 'keywordOpt_cache_v1';
-  const TTL_MS = 5 * 60 * 1000; // 5 minutes
-
-  const [optimizationHistory, setOptimizationHistory] = useState<OptimizationHistory[]>([
-    {
-      id: 1,
-      keyword: "luxury condos singapore",
-      action: "Bid increased",
-      reason: "High conversion rate (4.9%), profitable keyword",
-      timestamp: "Sep 18, 2025 at 2:15 PM",
-      type: "bid-increase",
-      bidChange: "+15% ($0.74 → $0.85)"
-    },
-    {
-      id: 2,
-      keyword: "cheap apartments",
-      action: "Auto-paused",
-      reason: "Low conversion rate (0.6%), wasting budget",
-      timestamp: "Sep 18, 2025 at 1:30 PM",
-      type: "pause-keyword"
-    },
-    {
-      id: 3,
-      keyword: "orchard road properties",
-      action: "Bid increased",
-      reason: "Excellent performance (5.8% conversion rate)",
-      timestamp: "Sep 18, 2025 at 12:45 PM",
-      type: "bid-increase",
-      bidChange: "+20% ($0.76 → $0.91)"
-    },
-    {
-      id: 4,
-      keyword: "tampines hdb for sale",
-      action: "Bid decreased",
-      reason: "No conversions in 7 days, high CPC",
-      timestamp: "Sep 18, 2025 at 12:15 PM",
-      type: "bid-decrease",
-      bidChange: "-30% ($0.68 → $0.48)"
-    }
-  ]);
+  // Sync provider keyword history to local display history
+  useEffect(() => {
+    const list = automation?.keywordHistory || [];
+    const mapped: OptimizationHistory[] = list.map((h) => ({
+      id: h.id,
+      keyword: h.keyword,
+      action: h.action,
+      reason: h.reason,
+      timestamp: h.timestamp,
+      type: h.type,
+      bidChange: h.bidChange,
+    }));
+    setOptimizationHistory(mapped);
+  }, [automation?.keywordHistory]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -195,284 +149,49 @@ const KeywordOptimizerScreen = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Hydrate from cache on mount so UI doesn't blank on navigation
-  useEffect(() => {
-    try {
-      if (typeof window === 'undefined') return;
-      const cached = localStorage.getItem(CACHE_KEY);
-      if (!cached) return;
-      const parsed = JSON.parse(cached);
-      if (!parsed || !parsed.ts || Date.now() - parsed.ts > TTL_MS) return;
-      if (Array.isArray(parsed.keywords)) setKeywords(parsed.keywords);
-      if (Array.isArray(parsed.campaignResults)) setCampaignResults(parsed.campaignResults);
-      if (typeof parsed.pausedCount === 'number') setPausedCount(parsed.pausedCount);
-      if (typeof parsed.increasedCount === 'number') setIncreasedCount(parsed.increasedCount);
-      if (typeof parsed.totalClicks === 'number') setTotalClicks(parsed.totalClicks);
-      if (typeof parsed.totalConversions === 'number') setTotalConversions(parsed.totalConversions);
-      if (typeof parsed.totalSpend === 'number') setTotalSpend(parsed.totalSpend);
-    } catch {}
-  }, []);
+  useEffect(() => { setMounted(true); }, []);
 
-  // Open SSE first; do a one-time snapshot fetch with timeout so we don't block SSE
-  useEffect(() => {
-    let isCancelled = false;
-    let cleanup: (() => void) | null = null;
-    const run = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
+  // Trigger a one-time API call when both MCC and Customer IDs are selected
+  // useEffect(() => {
+  //   if (!mounted) return;
+  //   const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
+  //   const customerId = typeof window !== 'undefined' ? (localStorage.getItem('selectedSubAccount') || '') : '';
+  //   if (mccId && customerId) {
+  //     setInitializing(true);
+  //     (async () => {
+  //       try {
+  //         await fetchKeywordOptimization({ spendThreshold, clickThreshold });
+  //       } catch (e) {
+  //       } finally {
+  //         setInitializing(false);
+  //       }
+  //     })();
+  //   }
+  // }, [mounted, spendThreshold, clickThreshold]);
 
-        // SSE first
-        try {
-          const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
-          const custId = typeof window !== 'undefined' ? (localStorage.getItem('selectedSubAccount') || '') : '';
-          if (mccId) {
-            cleanup = openKeywordOptimizationStream({
-              mccId,
-              customerId: custId || undefined,
-              spendThreshold,
-              onMessage: (payload) => {
-                if (Array.isArray(payload.campaigns)) {
-                  const filteredCampaigns = (payload.campaigns as any[])
-                    .filter((c: any) => Boolean(c?.campaign_name) && (((c?.paused_keywords || []).length + (c?.bid_increased_keywords || []).length) > 0))
-                    .map((c: any) => ({
-                      ...c,
-                      paused_keywords: (c.paused_keywords || []).filter(isMeaningfulKeyword),
-                      bid_increased_keywords: (c.bid_increased_keywords || []).filter((k: any) => (k?.keyword_text || k?.keyword))
-                    }));
-                  setCampaignResults(filteredCampaigns as any);
-                  // Update cards even if there are no checked_keywords in this event
-                  updateSummaryFromSources({ checked: [], campaigns: filteredCampaigns });
-                }
-                if (Array.isArray(payload.checked_keywords)) {
-                  const filtered = payload.checked_keywords.filter(isMeaningfulKeyword);
-                  const mappedLive: Keyword[] = filtered.map((k: any) => ({
-          id: String(k.keyword_id),
-                    keyword: k.keyword_text || k.keyword,
-          clicks: k.clicks,
-          spend: k.spent_usd,
-          conversions: k.conversions,
-          cpc: k.clicks > 0 ? Number((k.spent_usd / k.clicks).toFixed(2)) : 0,
-          conversionRate: k.clicks > 0 ? Number(((k.conversions / k.clicks) * 100).toFixed(1)) : 0,
-          status: k.action === 'Paused' ? 'paused' : (k.action?.toLowerCase().includes('increase') ? 'profitable' : (k.action === 'None' ? 'monitoring' : 'monitoring')),
-          aiAction: k.action || 'None',
-          lastOptimized: new Date().toLocaleString(),
-          currentBid: k.bid_usd || 0,
-                  }));
-                  setKeywords(mappedLive);
-                  // push history from stream
-                  try {
-                    const keywordHistory: OptimizationHistory[] = [];
-                    filtered.forEach((k: any, idx: number) => {
-                      if (!k?.reason) return;
-                      keywordHistory.push({
-                        id: Date.now() + 9500 + idx,
-                        keyword: String((k.keyword_text || k.keyword) ?? k.keyword_id),
-                        action: k.action || 'Evaluated',
-                        reason: k.campaign_name ? `${k.reason} · ${k.campaign_name}` : k.reason,
-                timestamp: new Date().toLocaleString(),
-                        type: (k.action && String(k.action).toLowerCase().includes('increase')) ? 'bid-increase' : (k.action === 'Paused' ? 'pause-keyword' : 'resume-keyword'),
-                        bidChange: (k.old_bid_usd !== undefined && k.new_bid_usd !== undefined) ? `$${k.old_bid_usd} → $${k.new_bid_usd}` : undefined,
-              });
-            });
-                    if (keywordHistory.length > 0) {
-            setOptimizationHistory((prev) => {
-                        const combined = [...keywordHistory, ...prev];
-              return combined.slice(0, 100);
-            });
-          }
-                  } catch {}
-                  const clicksSumL = filtered.reduce((sum: number, k: any) => sum + (k.clicks || 0), 0);
-                  const convSumL = filtered.reduce((sum: number, k: any) => sum + (k.conversions || 0), 0);
-                  const spendSumL = filtered.reduce((sum: number, k: any) => sum + (k.spent_usd || 0), 0);
-                  setTotalClicks(clicksSumL);
-                  setTotalConversions(convSumL);
-                  setTotalSpend(Number(spendSumL.toFixed(2)));
-                  updateSummaryFromSources({ checked: filtered, campaigns: (payload.campaigns as any[]) || [] });
-                  setIsLoading(false);
-                }
-                setLastUpdated('Just now');
-              },
-              onError: (err) => {
-                console.warn('Keyword Optimization SSE error', err);
-              }
-            });
-          }
-        } catch {}
+  // Re-trigger on account changes
+  // useEffect(() => {
+  //   const handler = () => {
+  //     const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
+  //     const customerId = typeof window !== 'undefined' ? (localStorage.getItem('selectedSubAccount') || '') : '';
+  //     if (!mccId || !customerId) return;
+  //     setInitializing(true);
+  //     (async () => {
+  //       try {
+  //         await fetchKeywordOptimization({ spendThreshold, clickThreshold });
+  //       } catch (e) {
+  //       } finally {
+  //         setInitializing(false);
+  //       }
+  //     })();
+  //   };
+  //   window.addEventListener('accountChanged', handler);
+  //   return () => window.removeEventListener('accountChanged', handler);
+  // }, [spendThreshold, clickThreshold]);
 
-        // Snapshot fetch with timeout; if endpoint is SSE, it may hang. We abort after 10s.
-        const t0 = setTimeout(() => { /* timeout marker */ }, 0);
-        try {
-          const data = await Promise.race([
-            fetchKeywordOptimization({ spendThreshold, clickThreshold }),
-            new Promise((resolve) => setTimeout(() => resolve({}), 10000)),
-          ]) as any;
-          if (isCancelled) return;
-          if (data && (data.checked_keywords || data.campaigns)) {
-            console.log('Keyword Optimization API response:', data);
-            const mapped: Keyword[] = Array.isArray(data.checked_keywords) ? data.checked_keywords.filter(isMeaningfulKeyword).map((k: any) => ({
-                    id: String(k.keyword_id),
-              keyword: k.keyword_text || k.keyword,
-                    clicks: k.clicks,
-                    spend: k.spent_usd,
-                    conversions: k.conversions,
-                    cpc: k.clicks > 0 ? Number((k.spent_usd / k.clicks).toFixed(2)) : 0,
-                    conversionRate: k.clicks > 0 ? Number(((k.conversions / k.clicks) * 100).toFixed(1)) : 0,
-                    status: k.action === 'Paused' ? 'paused' : (k.action?.toLowerCase().includes('increase') ? 'profitable' : (k.action === 'None' ? 'monitoring' : 'monitoring')),
-                    aiAction: k.action || 'None',
-                    lastOptimized: new Date().toLocaleString(),
-                    currentBid: k.bid_usd || 0,
-            })) : [];
-            setKeywords(mapped);
-            if (Array.isArray(data.campaigns)) {
-              const filteredCampaigns = (data.campaigns as any[])
-                .filter((c: any) => Boolean(c?.campaign_name) && (((c?.paused_keywords || []).length + (c?.bid_increased_keywords || []).length) > 0))
-                .map((c: any) => ({
-                  ...c,
-                  paused_keywords: (c.paused_keywords || []).filter(isMeaningfulKeyword),
-                  bid_increased_keywords: (c.bid_increased_keywords || []).filter((k: any) => (k?.keyword_text || k?.keyword))
-                }));
-              setCampaignResults(filteredCampaigns as any);
-            }
-            updateSummaryFromSources({ checked: (data.checked_keywords || []), campaigns: (data.campaigns || []) });
-            setIsLoading(false);
-          }
-        } catch {}
-        clearTimeout(t0);
-      } catch (e: any) {
-        if (isCancelled) return;
-        setError(e?.message || 'Failed to load keyword optimization');
-      }
-    };
-    run();
-    return () => { isCancelled = true; try { cleanup?.(); } catch {} };
-  }, [spendThreshold, clickThreshold]);
+  // Streaming handled globally by AutomationProvider
 
-  // Auto-refresh every 20s to simulate live updates (until SSE endpoint is available)
-  useEffect(() => {
-    const interval = setInterval(() => {
-      // trigger by changing a noop state or re-running fetch
-      (async () => {
-        try {
-          const data = await fetchKeywordOptimization({ spendThreshold, clickThreshold });
-          console.log('Keyword Optimization API refresh response:', data);
-          const mapped: Keyword[] = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.map((k: any) => ({
-            id: String(k.keyword_id),
-            keyword: k.keyword_text || k.keyword,
-            clicks: k.clicks,
-            spend: k.spent_usd,
-            conversions: k.conversions,
-            cpc: k.clicks > 0 ? Number((k.spent_usd / k.clicks).toFixed(2)) : 0,
-            conversionRate: k.clicks > 0 ? Number(((k.conversions / k.clicks) * 100).toFixed(1)) : 0,
-            status: k.action === 'Paused' ? 'paused' : (k.action?.toLowerCase().includes('increase') ? 'profitable' : (k.action === 'None' ? 'monitoring' : 'monitoring')),
-            aiAction: k.action || 'None',
-            lastOptimized: new Date().toLocaleString(),
-            currentBid: k.bid_usd || 0,
-          })) : [];
-          setKeywords(mapped);
-          if (Array.isArray((data as any).campaigns)) {
-            const filteredCampaigns = ((data as any).campaigns as any[])
-              .filter((c: any) => Boolean(c?.campaign_name) && (((c?.paused_keywords || []).length + (c?.bid_increased_keywords || []).length) > 0))
-              .map((c: any) => ({
-                ...c,
-                paused_keywords: (c.paused_keywords || []).filter(isMeaningfulKeyword),
-                bid_increased_keywords: (c.bid_increased_keywords || []).filter((k: any) => (k?.keyword_text || k?.keyword))
-              }));
-            setCampaignResults(filteredCampaigns as CampaignResult[]);
-            const newItems: OptimizationHistory[] = [];
-            (filteredCampaigns as CampaignResult[]).forEach((c) => {
-              (c.paused_keywords || []).forEach((k, idx) => {
-                newItems.push({
-                  id: Date.now() + idx,
-                  keyword: String(k.keyword_text || k.keyword_id),
-                  action: "Paused keyword",
-                  reason: k.reason || "Paused by optimization",
-                  timestamp: new Date().toLocaleString(),
-                  type: "pause-keyword",
-                });
-              });
-              (c.bid_increased_keywords || []).forEach((k, idx) => {
-                const oldBid = k.old_bid_usd !== undefined ? `$${k.old_bid_usd}` : undefined;
-                const newBid = k.new_bid_usd !== undefined ? `$${k.new_bid_usd}` : undefined;
-                newItems.push({
-                  id: Date.now() + 1000 + idx,
-                  keyword: String(k.keyword_text || k.keyword_id),
-                  action: "Bid increased",
-                  reason: k.reason || "Bid increased by optimization",
-                  timestamp: new Date().toLocaleString(),
-                  type: "bid-increase",
-                  bidChange: oldBid && newBid ? `${oldBid} → ${newBid}` : undefined,
-                });
-              });
-            });
-            if (newItems.length > 0) {
-              setOptimizationHistory((prev) => {
-                const combined = [...newItems, ...prev];
-                return combined.slice(0, 100);
-              });
-            }
-            // Drive cards from refreshed data
-            updateSummaryFromSources({ checked: (data as any).checked_keywords || [], campaigns: filteredCampaigns });
-          } else {
-            setCampaignResults([]);
-          }
-
-          // Also push history from checked_keywords where reasons/campaign names are present
-          try {
-            if (Array.isArray((data as any).checked_keywords)) {
-              const keywordHistory: OptimizationHistory[] = [];
-              (data as any).checked_keywords.forEach((k: any, idx: number) => {
-                if (!k?.reason) return;
-                keywordHistory.push({
-                  id: Date.now() + 7000 + idx,
-                  keyword: String((k.keyword_text || k.keyword) ?? k.keyword_id),
-                  action: k.action || 'Evaluated',
-                  reason: k.campaign_name ? `${k.reason} · ${k.campaign_name}` : k.reason,
-                  timestamp: new Date().toLocaleString(),
-                  type: (k.action && String(k.action).toLowerCase().includes('increase')) ? 'bid-increase' : (k.action === 'Paused' ? 'pause-keyword' : 'resume-keyword'),
-                  bidChange: (k.old_bid_usd !== undefined && k.new_bid_usd !== undefined) ? `$${k.old_bid_usd} → $${k.new_bid_usd}` : undefined,
-                });
-              });
-              if (keywordHistory.length > 0) {
-                setOptimizationHistory((prev) => {
-                  const combined = [...keywordHistory, ...prev];
-                  return combined.slice(0, 100);
-                });
-              }
-            }
-          } catch {}
-          const pausedCt = Array.isArray((data as any).paused_keywords) ? (data as any).paused_keywords.length : 0;
-          const increasedCt = Array.isArray((data as any).bid_increased_keywords) ? (data as any).bid_increased_keywords.length : 0;
-          setPausedCount(pausedCt);
-          setIncreasedCount(increasedCt);
-          const clicksSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.clicks || 0), 0) : 0;
-          const convSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.conversions || 0), 0) : 0;
-          const spendSum = Array.isArray((data as any).checked_keywords) ? (data as any).checked_keywords.reduce((sum: number, k: any) => sum + (k.spent_usd || 0), 0) : 0;
-          setTotalClicks(clicksSum);
-          setTotalConversions(convSum);
-          setTotalSpend(Number(spendSum.toFixed(2)));
-          setLastUpdated("Just now");
-
-          // Persist refresh to cache
-          try {
-            if (typeof window !== 'undefined') {
-              localStorage.setItem(CACHE_KEY, JSON.stringify({
-                ts: Date.now(),
-                keywords: mapped,
-                campaignResults: Array.isArray((data as any).campaigns) ? (data as any).campaigns : [],
-                pausedCount: pausedCt,
-                increasedCount: increasedCt,
-                totalClicks: clicksSum,
-                totalConversions: convSum,
-                totalSpend: Number(spendSum.toFixed(2)),
-              }));
-            }
-          } catch {}
-        } catch {}
-      })();
-    }, 20000);
-    return () => clearInterval(interval);
-  }, [spendThreshold, clickThreshold]);
+  // Removed 20s polling in favor of SSE real-time updates
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -523,6 +242,7 @@ const KeywordOptimizerScreen = () => {
   };
 
   return (
+    <>
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar 
         isOpen={sidebarOpen} 
@@ -754,8 +474,8 @@ const KeywordOptimizerScreen = () => {
                   {isLoading && keywords.length === 0 && campaignResults.length === 0 && (
                     <div className="text-center text-sm text-gray-500">Loading keyword optimization...</div>
                   )}
-                  {error && (
-                    <div className="text-center text-sm text-red-600">{error}</div>
+                  {errorMessage && (
+                    <div className="text-center text-sm text-red-600">{errorMessage}</div>
                   )}
                   {keywords.map((keyword) => (
                     <div key={keyword.id} className={`border-l-4 rounded-lg p-4 ${getStatusColor(keyword.status)}`}>
@@ -895,8 +615,8 @@ const KeywordOptimizerScreen = () => {
                       </Button>
                     </div>
                     
-                    {optimizationHistory.map((action) => (
-                      <div key={action.id} className="border border-gray-100 rounded-lg p-3 lg:p-4">
+                    {optimizationHistory.map((action, idx) => (
+                      <div key={`${action.id}-${idx}`} className="border border-gray-100 rounded-lg p-3 lg:p-4">
                         <div className="flex items-start gap-3">
                           <div className="mt-1">
                             {getActionIcon(action.type)}
@@ -922,6 +642,16 @@ const KeywordOptimizerScreen = () => {
                         </div>
                       </div>
                     ))}
+
+                    {optimizationHistory.length === 0 && (
+                      <div className="text-center py-8">
+                        <div className="w-16 h-16 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                          <History className="w-8 h-8 text-gray-400" />
+                        </div>
+                        <h3 className="text-gray-800 font-medium mb-2">No History Yet</h3>
+                        <p className="text-gray-600 text-sm">Optimization actions will appear here.</p>
+                      </div>
+                    )}
                   </div>
                 </TabsContent>
 
@@ -935,6 +665,15 @@ const KeywordOptimizerScreen = () => {
         </div>
       </div>
     </div>
+    {isLoading && (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] px-4">
+        <div className="bg-white p-4 sm:p-6 rounded-lg shadow-lg flex items-center space-x-3 max-w-sm w-full">
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+          <p className="text-gray-700">Loading keyword optimization...</p>
+        </div>
+      </div>
+    )}
+    </>
   );
 };
 

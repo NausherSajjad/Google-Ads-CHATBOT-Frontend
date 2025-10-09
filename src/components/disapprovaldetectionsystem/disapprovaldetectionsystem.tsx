@@ -28,6 +28,8 @@ const DisapprovalDetectionScreen = () => {
   const [alerts, setAlerts] = useState<SimpleAlert[]>([]);
   const [liveAlerts, setLiveAlerts] = useState<DisapprovalAlert[]>([]);
   const [connected, setConnected] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [initializing, setInitializing] = useState(false);
   
   // Static fallback commented out per request (keep for future reference)
   // const staticAlerts: SimpleAlert[] = [
@@ -50,6 +52,8 @@ const DisapprovalDetectionScreen = () => {
       status: "new" as const
     }));
   };
+
+  useEffect(() => { setMounted(true); }, []);
 
   // Open SSE stream for disapproval detection
   useEffect(() => {
@@ -77,6 +81,25 @@ const DisapprovalDetectionScreen = () => {
       console.warn('Failed to open disapproval detection stream', e);
     }
   }, []);
+
+  // Trigger a one-time API call when MCC is selected (SSE will also deliver data)
+  useEffect(() => {
+    if (!mounted) return;
+    const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
+    if (!mccId) return;
+    setInitializing(true);
+    // Simple warm-up fetch to the SSE endpoint (non-blocking)
+    (async () => {
+      try {
+        const url = new URL('http://127.0.0.1:8000/disapproval_detection_stream');
+        url.searchParams.set('mcc_id', mccId);
+        await fetch(url.toString());
+      } catch (e) {
+      } finally {
+        setInitializing(false);
+      }
+    })();
+  }, [mounted]);
 
   // Use live alerts; if none, show an explicit "no alerts" message (no static fallback)
   const displayAlerts = liveAlerts.length > 0 ? convertLiveAlerts(liveAlerts) : [];
@@ -220,8 +243,16 @@ const DisapprovalDetectionScreen = () => {
               )}
             </CardContent>
           </Card>
+      </div>
+    </div>
+    {(!connected || initializing) && (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] px-4">
+        <div className="bg-white p-4 sm:p-6 rounded-lg shadow-lg flex items-center space-x-3 max-w-sm w-full">
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+          <p className="text-gray-700">Connecting to disapproval detection...</p>
         </div>
       </div>
+    )}
     </div>
   );
 };

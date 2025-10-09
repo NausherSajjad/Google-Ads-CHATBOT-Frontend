@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Sidebar from "@/components/Sidebar";
 import { useAutomation } from "@/app/AutomationProvider";
-import { openAutoManageStream, adjustCampaignBudget, getRequiredIds } from "@/lib/api";
+import { adjustCampaignBudget, getRequiredIds } from "@/lib/api";
 import { 
   Clock, 
   DollarSign, 
@@ -54,6 +54,8 @@ interface AutomationHistory {
 
 const BudgetAutomationScreen = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [initializing, setInitializing] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState("");
   const [selectedSubAccount, setSelectedSubAccount] = useState("");
   const [lastUpdated, setLastUpdated] = useState("2 mins ago");
@@ -134,40 +136,8 @@ const BudgetAutomationScreen = () => {
     }
   ]);
 
-  const [automationHistory, setAutomationHistory] = useState<AutomationHistory[]>([
-    {
-      id: 1,
-      campaignName: "Luxury Homes - Orchard",
-      action: "Auto-paused",
-      reason: "Budget threshold reached (90%)",
-      timestamp: "Sep 17, 2025 at 2:30 PM",
-      type: "auto-pause"
-    },
-    {
-      id: 2,
-      campaignName: "Commercial Properties",
-      action: "Budget exceeded",
-      reason: "Spent $950 of $1000 budget",
-      timestamp: "Sep 15, 2025 at 11:45 AM",
-      type: "auto-pause"
-    },
-    {
-      id: 3,
-      campaignName: "Downtown Condos - Singapore",
-      action: "Warning sent",
-      reason: "75% budget threshold reached",
-      timestamp: "Sep 16, 2025 at 9:15 AM",
-      type: "threshold-warning"
-    },
-    {
-      id: 4,
-      campaignName: "All Campaigns",
-      action: "Monthly budget reset",
-      reason: "Automated monthly reset completed",
-      timestamp: "Sep 1, 2025 at 12:00 AM",
-      type: "budget-reset"
-    }
-  ]);
+  // Static seed history commented out per request; initialize empty and let SSE/API populate
+  const [automationHistory, setAutomationHistory] = useState<AutomationHistory[]>([]);
 
   // Locally controlled budgets so user can freely type before API persists
   const [editableBudgets, setEditableBudgets] = useState<Record<string, number>>({});
@@ -175,53 +145,54 @@ const BudgetAutomationScreen = () => {
   const [editableThresholds, setEditableThresholds] = useState<Record<string, number>>({});
 
 
-  const automation = useAutomation();
+
   const [prevAutomationMap, setPrevAutomationMap] = useState<Record<string, { status: 'active' | 'auto-paused'; lastPaused: string | null }>>({});
-  const [liveCampaigns, setLiveCampaigns] = useState<Record<string, {
-    campaignId: string;
-    campaignName: string;
-    status: 'active' | 'auto-paused';
-    lastPaused: string | null;
-    customerId: string;
-    reason?: string;
-    spent?: number;
-    budget?: number;
-  }>>({});
+  // const [liveCampaigns, setLiveCampaigns] = useState<Record<string, {
+  //   campaignId: string;
+  //   campaignName: string;
+  //   status: 'active' | 'auto-paused';
+  //   lastPaused: string | null;
+  //   customerId: string;
+  //   reason?: string;
+  //   spent?: number;
+  //   budget?: number;
+  // }>>({});
 
   // Last counts fallback when stream does not yet populate liveCampaigns
-  const [lastCounts, setLastCounts] = useState<{ total: number; active: number; paused: number }>({ total: 0, active: 0, paused: 0 });
-
+  // const [lastCounts, setLastCounts] = useState<{ total: number; active: number; paused: number }>({ total: 0, active: 0, paused: 0 });
+  // // Remove all local state - use provider only
+const automation = useAutomation();
+const liveCampaigns = automation?.liveCampaigns || {};
+const lastCounts = automation?.lastCounts || { total: 0, active: 0, paused: 0 };
+const isConnected = automation?.budgetConnected || false;
+const budgetHistory = automation?.budgetHistory || [];
   // Safe localStorage access
-  useEffect(() => {
-    setSelectedCustomer("Real Estate Pro");
-    setSelectedSubAccount("Singapore Properties");
-    // Hydrate last known data so UI doesn't flash to zero on navigation
-    try {
-      const cached = typeof window !== 'undefined' ? localStorage.getItem('budgetAutomation_liveCampaigns') : null;
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && typeof parsed === 'object') {
-          setLiveCampaigns(parsed);
-        }
-      }
-      const cachedCounts = typeof window !== 'undefined' ? localStorage.getItem('budgetAutomation_lastCounts') : null;
-      if (cachedCounts) {
-        const parsedCounts = JSON.parse(cachedCounts);
-        if (parsedCounts && typeof parsedCounts === 'object') {
-          setLastCounts(parsedCounts);
-        }
-      }
-    } catch {}
-  }, []);
+  // useEffect(() => {
+  //   setMounted(true);
+  //   setSelectedCustomer("Real Estate Pro");
+  //   setSelectedSubAccount("Singapore Properties");
+  //   // Hydrate last known data so UI doesn't flash to zero on navigation
+  //   try {
+  //     const cached = typeof window !== 'undefined' ? localStorage.getItem('budgetAutomation_liveCampaigns') : null;
+  //     if (cached) {
+  //       const parsed = JSON.parse(cached);
+  //       if (parsed && typeof parsed === 'object') {
+  //         setLiveCampaigns(parsed);
+  //       }
+  //     }
+  //     const cachedCounts = typeof window !== 'undefined' ? localStorage.getItem('budgetAutomation_lastCounts') : null;
+  //     if (cachedCounts) {
+  //       const parsedCounts = JSON.parse(cachedCounts);
+  //       if (parsedCounts && typeof parsedCounts === 'object') {
+  //         setLastCounts(parsedCounts);
+  //       }
+  //     }
+  //   } catch {}
+  // }, []);
 
   // Debug: log live campaigns updates
   useEffect(() => {
     console.log('🔴 Live campaigns updated:', liveCampaigns);
-    try {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('budgetAutomation_liveCampaigns', JSON.stringify(liveCampaigns));
-      }
-    } catch {}
   }, [liveCampaigns]);
 
   // Auto-refresh simulation
@@ -234,240 +205,53 @@ const BudgetAutomationScreen = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // If provider has data, use it and skip local SSE
+  // Use provider data directly (no local mirror)
   useEffect(() => {
-    if (automation?.liveCampaigns && Object.keys(automation.liveCampaigns).length > 0) {
-      setLiveCampaigns(automation.liveCampaigns as any);
-    }
+    // no-op: UI reads from provider via liveCampaigns
   }, [automation?.liveCampaigns]);
 
   // When provider is connected, derive history items from changes in provider live data
-  useEffect(() => {
-    if (!automation?.connected) return;
-    const nextMap = automation.liveCampaigns as any as Record<string, { campaignId: string; campaignName: string; status: 'active' | 'auto-paused'; lastPaused: string | null; customerId: string; reason?: string; }>;
-    if (!nextMap) return;
-    const newItems: AutomationHistory[] = [];
-    Object.values(nextMap).forEach((c) => {
-      const prev = prevAutomationMap[c.campaignId];
-      if (!prev) {
-        // first sighting -> create informative entry
-        newItems.push({
-          id: Date.now() + Math.floor(Math.random() * 1000),
-          campaignName: c.campaignName,
-          action: c.status === 'auto-paused' ? 'Auto-paused' : 'Auto-resumed',
-          reason: c.reason || (c.status === 'auto-paused' ? 'Paused by automation' : 'Resumed by automation'),
-          timestamp: new Date().toLocaleString(),
-          type: c.status === 'auto-paused' ? 'auto-pause' : 'auto-resume',
-        });
-      } else if (prev.status !== c.status) {
-        newItems.push({
-          id: Date.now() + Math.floor(Math.random() * 1000),
-          campaignName: c.campaignName,
-          action: c.status === 'auto-paused' ? 'Auto-paused' : 'Auto-resumed',
-          reason: c.reason || (c.status === 'auto-paused' ? 'Paused by automation' : 'Resumed by automation'),
-          timestamp: new Date().toLocaleString(),
-          type: c.status === 'auto-paused' ? 'auto-pause' : 'auto-resume',
-        });
-      }
-    });
-    if (newItems.length > 0) {
-      setAutomationHistory((prev) => {
-        const merged = [...newItems, ...prev];
-        return merged.slice(0, 100);
-      });
-    }
-    // remember current snapshot for next diff
-    const snapshot: Record<string, { status: 'active' | 'auto-paused'; lastPaused: string | null }> = {};
-    Object.values(nextMap).forEach((c) => { snapshot[c.campaignId] = { status: c.status, lastPaused: c.lastPaused }; });
-    setPrevAutomationMap(snapshot);
-  }, [automation?.connected, automation?.liveCampaigns]);
+  // useEffect(() => {
+  //   if (!automation?.connected) return;
+  //   const nextMap = automation.liveCampaigns as any as Record<string, { campaignId: string; campaignName: string; status: 'active' | 'auto-paused'; lastPaused: string | null; customerId: string; reason?: string; }>;
+  //   if (!nextMap) return;
+  //   const newItems: AutomationHistory[] = [];
+  //   Object.values(nextMap).forEach((c) => {
+  //     const prev = prevAutomationMap[c.campaignId];
+  //     if (!prev) {
+  //       // first sighting -> create informative entry
+  //       newItems.push({
+  //         id: Date.now() + Math.floor(Math.random() * 1000),
+  //         campaignName: c.campaignName,
+  //         action: c.status === 'auto-paused' ? 'Auto-paused' : 'Auto-resumed',
+  //         reason: c.reason || (c.status === 'auto-paused' ? 'Paused by automation' : 'Resumed by automation'),
+  //         timestamp: new Date().toLocaleString(),
+  //         type: c.status === 'auto-paused' ? 'auto-pause' : 'auto-resume',
+  //       });
+  //     } else if (prev.status !== c.status) {
+  //       newItems.push({
+  //         id: Date.now() + Math.floor(Math.random() * 1000),
+  //         campaignName: c.campaignName,
+  //         action: c.status === 'auto-paused' ? 'Auto-paused' : 'Auto-resumed',
+  //         reason: c.reason || (c.status === 'auto-paused' ? 'Paused by automation' : 'Resumed by automation'),
+  //         timestamp: new Date().toLocaleString(),
+  //         type: c.status === 'auto-paused' ? 'auto-pause' : 'auto-resume',
+  //       });
+  //     }
+  //   });
+  //   if (newItems.length > 0) {
+  //     setAutomationHistory((prev) => {
+  //       const merged = [...newItems, ...prev];
+  //       return merged.slice(0, 100);
+  //     });
+  //   }
+  //   // remember current snapshot for next diff
+  //   const snapshot: Record<string, { status: 'active' | 'auto-paused'; lastPaused: string | null }> = {};
+  //   Object.values(nextMap).forEach((c) => { snapshot[c.campaignId] = { status: c.status, lastPaused: c.lastPaused }; });
+  //   setPrevAutomationMap(snapshot);
+  // }, [automation?.connected, automation?.liveCampaigns]);
 
-  // Open Auto-Manage SSE stream locally only if provider is not connected/no data
-  useEffect(() => {
-    if (automation?.connected) return; // skip local SSE when global provider is active
-    try {
-      const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
-      const customerId = typeof window !== 'undefined' ? (localStorage.getItem('selectedSubAccount') || '') : '';
-      if (!mccId) return;
-      const thresholdParsed = parseInt(defaultThreshold || '');
-      const thresholdPercent = Number.isNaN(thresholdParsed) ? undefined : thresholdParsed;
-      const close = openAutoManageStream({
-        mccId,
-        customerId: customerId || undefined,
-        thresholdPercent,
-        onMessage: (data) => {
-          // Update a simple timestamp so existing header reflects freshness
-          setLastUpdated("Just now");
-          console.log('Auto-Manage SSE payload:', data);
-  const newItems: AutomationHistory[] = [];
-  
-  if (Array.isArray(data.paused)) {
-    data.paused.forEach((p, idx) => {
-      // ✅ Fix: Use campaign_id as string key
-      const campaignKey = String(p.campaign_id);
-      
-      setLiveCampaigns((prev) => ({
-        ...prev,
-        [campaignKey]: {
-          campaignId: campaignKey,
-          campaignName: p.campaign_name || `Campaign ${p.campaign_id}`,
-          customerId: p.customer_id,
-          status: 'auto-paused',
-          lastPaused: new Date(data.timestamp || Date.now()).toLocaleString(),
-          reason: p.reason,
-          spent: typeof (p as any).spent === 'number' ? (p as any).spent : prev[campaignKey]?.spent,
-          budget: typeof (p as any).budget === 'number' ? (p as any).budget : prev[campaignKey]?.budget,
-        }
-      }));
-              newItems.push({
-                id: Date.now() + idx,
-                campaignName: p.campaign_name || String(p.campaign_id),
-                action: 'Auto-paused',
-                reason: p.reason || 'Paused by automation',
-                timestamp: new Date(data.timestamp || Date.now()).toLocaleString(),
-                type: 'auto-pause',
-              });
-            });
-          }
-          if (Array.isArray(data.resumed)) {
-            data.resumed.forEach((r, idx) => {
-              // update live campaigns map
-              setLiveCampaigns((prev) => ({
-                ...prev,
-                [String(r.campaign_id)]: {
-                  campaignId: String(r.campaign_id),
-                  campaignName: r.campaign_name || String(r.campaign_id),
-                  customerId: r.customer_id,
-                  status: 'active',
-                  lastPaused: null,
-                  reason: r.reason,
-                  spent: typeof (r as any).spent === 'number' ? (r as any).spent : prev[String(r.campaign_id)]?.spent,
-                  budget: typeof (r as any).budget === 'number' ? (r as any).budget : prev[String(r.campaign_id)]?.budget,
-                }
-              }));
-              newItems.push({
-                id: Date.now() + 1000 + idx,
-                campaignName: r.campaign_name || String(r.campaign_id),
-                action: 'Auto-resumed',
-                reason: r.reason || 'Resumed by automation',
-                timestamp: new Date(data.timestamp || Date.now()).toLocaleString(),
-                type: 'auto-resume',
-              });
-            });
-          }
-          // update lastCounts fallback
-          const uniqueIds = new Set<string>();
-          (data.paused || []).forEach((p: any) => uniqueIds.add(String(p.campaign_id)));
-          (data.resumed || []).forEach((r: any) => uniqueIds.add(String(r.campaign_id)));
-          setLastCounts({
-            total: uniqueIds.size,
-            active: (data.resumed || []).length,
-            paused: (data.paused || []).length,
-          });
-          try {
-            if (typeof window !== 'undefined') {
-              localStorage.setItem('budgetAutomation_lastCounts', JSON.stringify({
-                total: uniqueIds.size,
-                active: (data.resumed || []).length,
-                paused: (data.paused || []).length,
-              }));
-            }
-          } catch {}
-          if (Array.isArray(data.errors)) {
-            data.errors.forEach((e, idx) => {
-              newItems.push({
-                id: Date.now() + 2000 + idx,
-                campaignName: e?.campaign_name || 'All Campaigns',
-                action: 'Warning',
-                reason: e?.message || 'Automation reported an issue',
-                timestamp: new Date(data.timestamp || Date.now()).toLocaleString(),
-                type: 'threshold-warning',
-              });
-            });
-          }
-          if (newItems.length > 0) {
-            setAutomationHistory((prev) => {
-              const merged = [...newItems, ...prev];
-              // keep list from growing indefinitely
-              return merged.slice(0, 100);
-            });
-          }
-        },
-        onError: (err) => {
-          console.warn('Auto-Manage SSE error', err);
-        }
-      });
-      // Also do a one-time fetch to populate quickly if SSE not parsed yet
-      (async () => {
-        try {
-          const base = typeof window !== 'undefined' ? (window.location.origin.includes('localhost') ? 'http://127.0.0.1:8000' : 'http://127.0.0.1:8000') : 'http://127.0.0.1:8000';
-          const url = new URL(`${base}/campaign/auto_manage_campaigns`);
-          url.searchParams.set('mcc_id', mccId);
-          if (customerId) url.searchParams.set('customer_id', customerId);
-          if (typeof thresholdPercent === 'number') {
-            url.searchParams.set('threshold_percent', String(thresholdPercent));
-            url.searchParams.set('threshold', String(thresholdPercent));
-          }
-          const res = await fetch(url.toString());
-          if (!res.ok) return;
-          const data = await res.json();
-          console.log('Auto-Manage initial fetch:', data);
-          if (Array.isArray(data.paused)) {
-            data.paused.forEach((p: any) => {
-              const campaignKey = String(p.campaign_id);
-              setLiveCampaigns((prev) => ({
-                ...prev,
-                [campaignKey]: {
-                  campaignId: campaignKey,
-                  campaignName: p.campaign_name || `Campaign ${p.campaign_id}`,
-                  customerId: p.customer_id,
-                  status: 'auto-paused',
-                  lastPaused: new Date(data.timestamp || Date.now()).toLocaleString(),
-                  reason: p.reason,
-                  spent: typeof (p as any).spent === 'number' ? (p as any).spent : prev[campaignKey]?.spent,
-                  budget: typeof (p as any).budget === 'number' ? (p as any).budget : prev[campaignKey]?.budget,
-                }
-              }));
-            });
-          }
-          if (Array.isArray(data.resumed)) {
-            data.resumed.forEach((r: any) => {
-              const campaignKey = String(r.campaign_id);
-              setLiveCampaigns((prev) => ({
-                ...prev,
-                [campaignKey]: {
-                  campaignId: campaignKey,
-                  campaignName: r.campaign_name || `Campaign ${r.campaign_id}`,
-                  customerId: r.customer_id,
-                  status: 'active',
-                  lastPaused: null,
-                  reason: r.reason,
-                  spent: typeof (r as any).spent === 'number' ? (r as any).spent : prev[campaignKey]?.spent,
-                  budget: typeof (r as any).budget === 'number' ? (r as any).budget : prev[campaignKey]?.budget,
-                }
-              }));
-            });
-          }
-          const uniqueIds = new Set<string>();
-          (data.paused || []).forEach((p: any) => uniqueIds.add(String(p.campaign_id)));
-          (data.resumed || []).forEach((r: any) => uniqueIds.add(String(r.campaign_id)));
-          setLastCounts({ total: uniqueIds.size, active: (data.resumed || []).length, paused: (data.paused || []).length });
-          try {
-            if (typeof window !== 'undefined') {
-              localStorage.setItem('budgetAutomation_lastCounts', JSON.stringify({
-                total: uniqueIds.size,
-                active: (data.resumed || []).length,
-                paused: (data.paused || []).length,
-              }));
-            }
-          } catch {}
-        } catch {}
-      })();
-      return () => close();
-    } catch (e) {
-      console.warn('Failed to open auto-manage stream', e);
-    }
-  }, [automation?.connected]);
+  // All streaming is handled by AutomationProvider
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -881,7 +665,15 @@ const BudgetAutomationScreen = () => {
                             </div>
 
                           </div>
-                        </div>
+    </div>
+    {initializing && (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] px-4">
+        <div className="bg-white p-4 sm:p-6 rounded-lg shadow-lg flex items-center space-x-3 max-w-sm w-full">
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+          <p className="text-gray-700">Loading budget automation...</p>
+        </div>
+      </div>
+    )}
                       </div>
                     );
                   })}
@@ -908,7 +700,7 @@ const BudgetAutomationScreen = () => {
                       </Button>
                     </div>
                     
-                    {automationHistory.map((action) => (
+                    {(budgetHistory as any[]).map((action) => (
                       <div key={action.id} className="border border-gray-100 rounded-lg p-3 lg:p-4">
                         <div className="flex items-start gap-3">
                           <div className="mt-1">
@@ -933,7 +725,7 @@ const BudgetAutomationScreen = () => {
                       </div>
                     ))}
 
-                    {automationHistory.length === 0 && (
+                    {(budgetHistory as any[]).length === 0 && (
                       <div className="text-center py-8">
                         <div className="w-16 h-16 mx-auto bg-gray-100 rounded-full flex items-center justify-center mb-4">
                           <History className="w-8 h-8 text-gray-400" />
