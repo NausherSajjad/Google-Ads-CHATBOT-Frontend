@@ -39,6 +39,27 @@ export default function Dashboard() {
     title: "New Chat",
     created_at: new Date().toISOString()
   });
+
+  useEffect(() => {
+  const savedMessages = localStorage.getItem('chatMessages');
+  if (savedMessages) {
+    try {
+      const parsed = JSON.parse(savedMessages);
+      setMessages(parsed.map((msg: any) => ({
+        ...msg,
+        timestamp: new Date(msg.timestamp)
+      })));
+    } catch (error) {
+      console.error('Error loading messages:', error);
+    }
+  }
+}, []);
+
+useEffect(() => {
+  if (messages.length > 0) {
+    localStorage.setItem('chatMessages', JSON.stringify(messages));
+  }
+}, [messages]);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -52,7 +73,6 @@ export default function Dashboard() {
   const [isDesktop, setIsDesktop] = useState(false);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
 
-  // Load user info from localStorage on component mount
   useEffect(() => {
     const storedUser = localStorage.getItem('googleUser');
     if (storedUser) {
@@ -81,30 +101,33 @@ export default function Dashboard() {
     };
   }, []);
 
-  const inputBarStyle: React.CSSProperties = {
-    ...((isDesktop && !isInitialLoad)
-      ? (messages.length > 0 
-          ? { 
-              top: 'auto', 
-              bottom: '0', 
-              marginBottom: '2vh'
-            } 
-          : { 
-              top: '35%', 
-              bottom: 'auto', 
-              marginBottom: '0'
-            }   
-        )
-      : { 
-          top: 'auto', 
-          bottom: '0', 
-          marginBottom: '2vh'
-        }),
-    opacity: isInitialLoad ? 0 : 1,
-    transform: isInitialLoad ? 'translateY(20px)' : 'translateY(0)',
-    transition: 'all 0.3s ease-in-out'
-  };
 
+  const inputBarStyle: React.CSSProperties = {
+  position: 'fixed',
+  left: sidebarOpen ? '280px' : '0', 
+  right: '0',
+  ...((isDesktop && !isInitialLoad)
+    ? (messages.length > 0 
+        ? { 
+            bottom: '2vh',
+            top: 'auto',
+            transform: 'translateY(0)'
+          } 
+        : { 
+            top: '50%',
+            bottom: 'auto',
+            transform: 'translateY(-50%)'
+          }   
+      )
+    : { 
+        top: 'auto', 
+        bottom: '2vh',
+        transform: 'translateY(0)'
+      }),
+  opacity: isInitialLoad ? 0 : 1,
+  transition: 'all 0.3s ease-in-out',
+  zIndex: 20
+};
   // Handle logout
   const handleLogout = () => {
     // Clear stored user data
@@ -291,34 +314,7 @@ const handleNotificationClick = () => {
     />
   )}
 
-      <main className="flex flex-col flex-1 overflow-hidden">
-        {/* Navbar*/}
-        {/* <nav className={`relative flex items-center justify-between px-4 py-2 bg-white dark:bg-[#262626] min-h-[56px] transition-all duration-200 ${
-          isScrolled ? 'border-b border-gray-200 dark:border-[#2e2e2e]' : ''
-        }`}>
-   
-<div className="flex items-center min-w-[48px]">
-  <button
-    onClick={() => setSidebarOpen(!sidebarOpen)}
-    className="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-[#2e2e2e] md:hidden"
-  >
-    <Menu size={20} className="text-gray-600 dark:text-gray-300" />
-  </button>
-</div>
-
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
-            
-              <h1 className="text-lg font-semibold text-gray-800 dark:text-white pointer-events-auto">
-               Google Ads ChatBot
-              </h1>
-        
-        
-            
-          </div>
-              
-
-
-        </nav> */}
+      <main className="flex flex-col flex-1 overflow-hidden relative">
         
 
         <nav className={`relative flex items-center justify-between px-4 py-2 bg-white dark:bg-[#262626] min-h-[56px] transition-all duration-200 ${
@@ -350,99 +346,120 @@ const handleNotificationClick = () => {
 </div>
 
 </nav>
-     
+    
+
         <div
-          ref={chatContainerRef}
-          className="flex-1 overflow-y-auto p-4 scroll-smooth w-full pb-40"
+  ref={chatContainerRef}
+  className="flex-1 overflow-y-auto scroll-smooth w-full pb-[200px] md:pb-[180px]"
+>
+  <div className={`max-w-3xl w-full transition-all duration-300 mx-auto px-4 ${
+  sidebarOpen && isDesktop ? 'md:mr-[140px]' : ''
+}`}>
+    {messages.map((message) => (
+      <div key={message.id} className="flex mb-4 w-full">
+        <div
+          className={`max-w-[85%] md:max-w-[90%] px-3 py-2 rounded-lg ${
+            message.isUser
+              ? "bg-gray-100 dark:bg-[#2e2e2e] text-gray-800 dark:text-white ml-auto"
+              : "text-gray-800 dark:text-white"
+          } ${message.isLoading ? "animate-pulse" : ""}`}
         >
-      
-           <div className="max-w-3xl mx-auto w-full">
-            {messages.map((message) => (
-              <div key={message.id} className="flex mb-4 w-full">
-                <div
-                  className={`max-w-[85%] md:max-w-[90%] px-3 py-2 rounded-lg ${
-                    message.isUser
-                      ? "bg-gray-100 dark:bg-[#2e2e2e] text-gray-800 dark:text-white ml-auto"
-                      : "text-gray-800 dark:text-white"
-                  } ${message.isLoading ? "animate-pulse" : ""}`}
-                >
-                       {message.isUser
-                    ? message.content
-                    : message.content.split('\n').map((line, idx) => (
-                        <p key={idx} className="mb-2 last:mb-0">{line}</p>
-                      ))}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div ref={messagesEndRef} />
-
-          {/* Scroll to bottom button */}
-          {!isAtBottom && (
-            <button
-              onClick={scrollToBottom}
-              className="fixed bottom-20 md:bottom-24 right-4 md:right-6 p-2 bg-white dark:bg-gray-800 rounded-full shadow-lg border border-gray-200 dark:border-gray-700 z-10"
-            >
-              <ArrowDown
-                size={20}
-                className="text-gray-500 dark:text-gray-400"
-              />
-            </button>
-          )}
+          {/* {message.isUser
+            ? message.content
+            : message.content.split('\n').map((line, idx) => (
+                <p key={idx} className="mb-2 last:mb-0">{line}</p>
+              ))} */}
+              {message.isUser
+  ? message.content
+  : message.content.split('\n').map((line, idx) => {
+      // Parse markdown bold
+      const parts = line.split(/(\*\*.*?\*\*)/g);
+      return (
+        <p key={idx} className="mb-2 last:mb-0">
+          {parts.map((part, i) => {
+            if (part.startsWith('**') && part.endsWith('**')) {
+              return <strong key={i}>{part.slice(2, -2)}</strong>;
+            }
+            return part;
+          })}
+        </p>
+      );
+    })}
         </div>
+      </div>
+    ))}
+  </div>
+  <div ref={messagesEndRef} />
+  
+  {/* Scroll to bottom button */}
+  {!isAtBottom && messages.length > 0 && (
+    <button
+      onClick={scrollToBottom}
+      className="fixed bottom-20 md:bottom-24 right-4 md:right-6 p-2 bg-white dark:bg-gray-800 rounded-full shadow-lg border border-gray-200 dark:border-gray-700 z-10"
+    >
+      <ArrowDown
+        size={20}
+        className="text-gray-500 dark:text-gray-400"
+      />
+    </button>
+  )}
+</div>
 
-        {/* Input Area */}
-        {/* <div
-          className="pointer-events-none w-full flex justify-center items-end min-h-[100px] md:min-h-[120px] absolute left-0 right-0 z-20"
-          style={inputBarStyle}
-        > */}
-        {/* Input Area */}
-<div
- className={`pointer-events-none w-500px flex justify-center items-end min-h-[100px] md:min-h-[120px] absolute z-20 transition-all duration-300 ${
-  sidebarOpen ? 'md:left-64' : 'md:left-0'
-} left-0 right-0`}
+ 
+    {/* Input Area */}
+{/* <div
+  className="pointer-events-none"
   style={inputBarStyle}
 >
-
-
-          <div className="w-full flex justify-center">
-            <form
-              onSubmit={handleSendMessage}
-              className="w-full max-w-3xl pointer-events-auto"
-              style={{ 
-                marginLeft: '1rem',
-                marginRight: '1rem'
-              }}
+  <div className={`w-full flex justify-center ${
+    messages.length > 0 
+      ? 'bg-gradient-to-t from-white via-white to-transparent dark:from-[#262626] dark:via-[#262626] pt-8 pb-4' 
+      : ''
+  }`}> */}
+  <div
+  className="pointer-events-none"
+  style={inputBarStyle}
+>
+  <div className={`w-full flex justify-center ${
+    messages.length > 0 
+      ? 'bg-gradient-to-t from-white via-white to-transparent dark:from-[#262626] dark:via-[#262626] pt-12 pb-4' 
+      : ''
+  }`}>
+    <div className="w-full max-w-3xl px-4">
+      <form
+        onSubmit={handleSendMessage}
+        className="w-full pointer-events-auto"
+      >
+        <div className="relative flex items-center">
+          <textarea
+            ref={inputRef}
+            value={inputValue}
+            onChange={handleInput}
+            onKeyDown={handleKeyDown}
+            placeholder="Type your message..."
+            className="w-full mt-1 py-5 pl-4 pr-14 bg-gray-100 dark:bg-[#2e2e2e] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-hidden text-gray-800 dark:text-white text-base md:text-[15px] transition-all duration-200"
+            rows={1}
+            style={{ minHeight: "100px", maxHeight: "250px" }}
+            disabled={isProcessing}
+          />
+          <div className="absolute right-2 flex gap-2">
+            <button
+              type="submit"
+              disabled={!inputValue.trim() || isProcessing}
+              className={`p-2 rounded-full transition-colors duration-200 ${
+                inputValue.trim() && !isProcessing
+                  ? "bg-black text-white dark:bg-white dark:text-black hover:opacity-90"
+                  : "bg-black text-white dark:bg-white dark:text-black "
+              }`}
             >
-              <div className="relative flex items-center">
-                <textarea
-                  ref={inputRef}
-                  value={inputValue}
-                  onChange={handleInput}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Type your message..."
-                  className="w-full py-5 pl-4 pr-14 bg-gray-100 dark:bg-[#2e2e2e] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-hidden text-gray-800 dark:text-white text-base md:text-[15px] transition-all duration-200"
-                  rows={1}
-                  style={{ minHeight: "100px", maxHeight: "250px" }}
-                  disabled={isProcessing}
-                />
-                <div className="absolute right-2 flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={!inputValue.trim() || isProcessing}
-                    className={`p-2 rounded-full transition-colors duration-200 ${
-                      inputValue.trim() && !isProcessing
-                        ? "bg-black text-white dark:bg-white dark:text-black hover:opacity-90"
-                        : "bg-black text-white dark:bg-white dark:text-black "
-                    }`}
-                  >
-                    <ArrowUp size={18} />
-                  </button>
-                </div>
-              </div>
-            </form>
+              <ArrowUp size={18} />
+            </button>
           </div>
         </div>
+      </form>
+    </div>
+  </div>
+</div>
       </main>
 
       {/* Settings Modal */}
