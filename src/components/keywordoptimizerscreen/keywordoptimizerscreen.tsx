@@ -435,7 +435,7 @@ const keywords: Keyword[] = useMemo(() =>
               </CardContent>
             </Card>
 
-            <Card className="bg-white border-gray-100">
+            {/* <Card className="bg-white border-gray-100">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -443,13 +443,56 @@ const keywords: Keyword[] = useMemo(() =>
                     <p className="text-xs text-gray-700">Clicks: <span className="font-semibold">{totalClicks}</span></p>
                     <p className="text-xs text-gray-700">Conversions: <span className="font-semibold">{totalConversions}</span></p>
                     <p className="text-xs text-gray-700">Spend: <span className="font-semibold">${totalSpend}</span></p>
+                 
                   </div>
+
+                  
                   <div className="p-2 bg-red-100 rounded-lg">
                     <AlertTriangle className="w-4 h-4 lg:w-6 lg:h-6 text-red-600" />
                   </div>
                 </div>
               </CardContent>
-            </Card>
+            </Card> */}
+
+            <Card className="bg-white border-gray-100">
+  <CardContent className="p-4">
+    <div className="flex items-center justify-between">
+      <div className="flex-1">
+        <p className="text-xs lg:text-sm text-gray-600 mb-2">Totals</p>
+        <p className="text-xs text-gray-700">Clicks: <span className="font-semibold">{totalClicks}</span></p>
+        <p className="text-xs text-gray-700">Conversions: <span className="font-semibold">{totalConversions}</span></p>
+        <p className="text-xs text-gray-700">Spend: <span className="font-semibold">${totalSpend}</span></p>
+        
+        <div className="mt-3 pt-3 border-t border-gray-200">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs text-gray-600">Spend Threshold</label>
+              <input 
+                type="number" 
+                className="w-full mt-1 px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-red-500"
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-gray-600">Click Threshold</label>
+              <input 
+                type="number" 
+                className="w-full mt-1 px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-red-500"
+                placeholder="0"
+              />
+            </div>
+          </div>
+          <button className="mt-2 w-full px-3 py-1.5 bg-red-600 text-white text-xs rounded hover:bg-red-700 transition-colors">
+            Set Thresholds
+          </button>
+        </div>
+      </div>
+      <div className="p-2 bg-red-100 rounded-lg ml-4">
+        <AlertTriangle className="w-4 h-4 lg:w-6 lg:h-6 text-red-600" />
+      </div>
+    </div>
+  </CardContent>
+</Card>
           </div>
 
           {/* Main Content */}

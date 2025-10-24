@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,37 +9,101 @@ import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
 
 
-type FieldType = 'text' | 'number' | 'textarea';
-
-interface FieldConfig {
-  name: string;
-  label: string;
-  type: FieldType;
-}
-
-const fields: FieldConfig[] = [
-  { name: 'templateName', label: 'Template Name', type: 'text' },
-  { name: 'budget', label: 'Budget (USD)',  type: 'number' },
-  { name: 'location', label: 'Target Location',  type: 'text' },
-  { name: 'keywords', label: 'Keywords (comma-separated)', type: 'text' },
-  { name: 'headline', label: 'Ad Headline', type: 'text' },
-  { name: 'description', label: 'Ad Description', type: 'textarea' },
-];
+// Character limits aligned to common Google Ads patterns
+const LIMITS = {
+  templateName: 64,
+  adgroupName: 255,
+  headlinePer: 30,
+  descriptionPer: 90,
+  keywordsPer: 80,
+  negativeKeywordsPer: 80,
+  finalUrl: 2048,
+};
 
 const  TemplateForm=() =>{
-  const [formData, setFormData] = useState<Record<string, string>>({});
+  const [formData, setFormData] = useState<Record<string, string>>({
+    Template_name: '',
+    Campaign_type: 'SEARCH',
+    Objective: 'SALES',
+    Adgroup_name: '',
+    Keywords: '',
+    Negative_keywords: '',
+    Final_urls: '',
+    Ad_headlines: '',
+    Ad_descriptions: '',
+  });
    const [sidebarOpen, setSidebarOpen] = useState(true);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+    setFieldErrors(prev => ({ ...prev, [name]: validateSingle(name, value) }));
   };
 
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageType, setMessageType] = useState<'success' | 'error'>('success');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const splitComma = (val: string) =>
+    val.split(',').map(v => v.trim()).filter(Boolean);
+
+  const validateSingle = (name: string, value: string): string => {
+    if (name === 'Template_name') {
+      if (!value) return 'Template name is required';
+      if (value.length > LIMITS.templateName) return `Max ${LIMITS.templateName} characters`;
+    }
+    if (name === 'Adgroup_name') {
+      if (!value) return 'Ad group name is required';
+      if (value.length > LIMITS.adgroupName) return `Max ${LIMITS.adgroupName} characters`;
+    }
+    if (name === 'Final_urls') {
+      if (!value) return 'Final URL is required';
+      if (value.length > LIMITS.finalUrl) return `Max ${LIMITS.finalUrl} characters`;
+      try { new URL(value); } catch { return 'Enter a valid URL'; }
+    }
+    if (name === 'Ad_headlines') {
+      const items = splitComma(value);
+      if (items.length === 0) return 'At least 1 headline required';
+      const tooLong = items.find(h => h.length > LIMITS.headlinePer);
+      if (tooLong) return `Each headline max ${LIMITS.headlinePer} characters`;
+    }
+    if (name === 'Ad_descriptions') {
+      const items = splitComma(value);
+      if (items.length === 0) return 'At least 1 description required';
+      const tooLong = items.find(d => d.length > LIMITS.descriptionPer);
+      if (tooLong) return `Each description max ${LIMITS.descriptionPer} characters`;
+    }
+    if (name === 'Keywords' && value) {
+      const items = splitComma(value);
+      const tooLong = items.find(k => k.length > LIMITS.keywordsPer);
+      if (tooLong) return `Each keyword max ${LIMITS.keywordsPer} characters`;
+    }
+    if (name === 'Negative_keywords' && value) {
+      const items = splitComma(value);
+      const tooLong = items.find(k => k.length > LIMITS.negativeKeywordsPer);
+      if (tooLong) return `Each negative keyword max ${LIMITS.negativeKeywordsPer} characters`;
+    }
+    return '';
+  };
+
+  const validateAll = (): boolean => {
+    const errs: Record<string, string> = {};
+    Object.entries(formData).forEach(([k, v]) => {
+      const m = validateSingle(k, v || '');
+      if (m) errs[k] = m;
+    });
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
+    if (!validateAll()) {
+      setMessageType('error');
+      setMessage('Please fix the errors highlighted below.');
+      return;
+    }
     try {
       setSubmitting(true);
       const user = JSON.parse(localStorage.getItem('googleUser') || '{}');
@@ -47,21 +111,17 @@ const  TemplateForm=() =>{
       const mccId = localStorage.getItem('selectedCustomer') || '';
       const customerId = localStorage.getItem('selectedSubAccount') || '';
       const payload = {
-        Template_name: formData['templateName'] || '', 
-        Budget: Number(formData['budget'] || 0),
-        Target_location: formData['location'] || '',
-        keywords: formData['keywords'] || '',
-        Ad_headline: formData['headline'] || '',
-        Ad_description: formData['description'] || '',
+        Template_name: (formData['Template_name'] || '').trim(),
+        Campaign_type: (formData['Campaign_type'] || 'SEARCH').toUpperCase(),
+        Objective: (formData['Objective'] || 'SALES').toUpperCase(),
+        Adgroup_name: (formData['Adgroup_name'] || '').trim(),
+        Keywords: (formData['Keywords'] || '').trim(),
+        Negative_keywords: (formData['Negative_keywords'] || '').trim(),
+        Final_urls: (formData['Final_urls'] || '').trim(),
+        Ad_headlines: (formData['Ad_headlines'] || '').trim(),
+        Ad_descriptions: (formData['Ad_descriptions'] || '').trim(),
         user_id: user?.user_id || '',
       };
-      // basic validation: non-empty name; do not block by client cache (backend enforces uniqueness)
-      const usedTemplates: string[] = [];
-      if (!payload.Template_name) {
-        setMessageType('error');
-        setMessage('Template name is required');
-        return;
-      }
       // allow same name after backend delete (no client-side block)
       if (!mccId || !customerId) {
         setMessageType('error');
@@ -106,7 +166,18 @@ const  TemplateForm=() =>{
       setMessage(data.message || 'Template saved successfully');
       setMessageType('success');
       // Clear form on success
-      setFormData({});
+      setFormData({
+        Template_name: '',
+        Campaign_type: 'SEARCH',
+        Objective: 'SALES',
+        Adgroup_name: '',
+        Keywords: '',
+        Negative_keywords: '',
+        Final_urls: '',
+        Ad_headlines: '',
+        Ad_descriptions: '',
+      });
+      setFieldErrors({});
       // do not cache used template names to avoid blocking re-creation after delete
     } catch (err: any) {
       console.error('Save template error:', err);
@@ -120,7 +191,10 @@ const  TemplateForm=() =>{
     }
   };
 
-  // Render fields inline to prevent re-mounts that can steal focus
+  const headlineLongest = useMemo(() => Math.max(0, ...splitComma(formData.Ad_headlines || '').map(h => h.length), 0), [formData.Ad_headlines]);
+  const descriptionLongest = useMemo(() => Math.max(0, ...splitComma(formData.Ad_descriptions || '').map(h => h.length), 0), [formData.Ad_descriptions]);
+  const keywordsLongest = useMemo(() => Math.max(0, ...splitComma(formData.Keywords || '').map(h => h.length), 0), [formData.Keywords]);
+  const negativeKeywordsLongest = useMemo(() => Math.max(0, ...splitComma(formData.Negative_keywords || '').map(h => h.length), 0), [formData.Negative_keywords]);
 
  return (
   <div className="flex min-h-screen bg-white">
@@ -156,32 +230,134 @@ const  TemplateForm=() =>{
           <CardContent className="p-4 sm:p-5 md:p-6 space-y-4 sm:space-y-5 bg-white">
            <h2 className="text-xl sm:text-2xl font-semibold text-gray-800">Create Campaign Template</h2>
              <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
-                {fields.map((field) => (
-                  <div key={field.name}>
-                  <Label htmlFor={field.name} className="text-sm sm:text-base text-gray-800">{field.label}</Label>
-                    {field.type === 'textarea' ? (
-                      <Textarea
-                        id={field.name}
-                        name={field.name}
-                        value={formData[field.name] || ''}
-                        onChange={handleChange}
-                        required
-                     className="bg-white border-gray-200 text-gray-800 text-sm sm:text-base"
-                      />
-                    ) : (
-                      <Input
-                        id={field.name}
-                        name={field.name}
-                        value={formData[field.name] || ''}
-                        onChange={handleChange}
-                        type={field.type}
-                        required
-                        // className="bg-white border-gray-200 text-gray-800"
-                        className="bg-white border-gray-200 text-gray-800 text-sm sm:text-base"
-                      />
-                    )}
+                <div>
+                  <Label htmlFor="Template_name" className="text-sm sm:text-base text-gray-800">Template Name</Label>
+                  <Input
+                    id="Template_name"
+                    name="Template_name"
+                    value={formData.Template_name}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Template_name ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Template_name ? 'text-red-600' : 'text-gray-500'}`}>
+                    {`${formData.Template_name.length}/${LIMITS.templateName}`} {fieldErrors.Template_name && `• ${fieldErrors.Template_name}`}
                   </div>
-                ))}
+                </div>
+
+                <div>
+                  <Label htmlFor="Campaign_type" className="text-sm sm:text-base text-gray-800">Campaign Type</Label>
+                  <select
+                    id="Campaign_type"
+                    name="Campaign_type"
+                    value={formData.Campaign_type}
+                    onChange={e => handleChange(e as any)}
+                    className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm sm:text-base text-gray-800 focus:outline-none"
+                  >
+                    <option value="SEARCH">SEARCH</option>
+                    <option value="DISPLAY">DISPLAY</option>
+                    <option value="VIDEO">VIDEO</option>
+                    <option value="PERFORMANCE_MAX">PERFORMANCE_MAX</option>
+                  </select>
+                </div>
+
+                <div>
+                  <Label htmlFor="Objective" className="text-sm sm:text-base text-gray-800">Objective</Label>
+                  <select
+                    id="Objective"
+                    name="Objective"
+                    value={formData.Objective}
+                    onChange={e => handleChange(e as any)}
+                    className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm sm:text-base text-gray-800 focus:outline-none"
+                  >
+                    <option value="SALES">SALES</option>
+                    <option value="LEADS">LEADS</option>
+                    <option value="WEBSITE_TRAFFIC">WEBSITE_TRAFFIC</option>
+                  </select>
+                </div>
+
+                <div>
+                  <Label htmlFor="Adgroup_name" className="text-sm sm:text-base text-gray-800">Ad Group Name</Label>
+                  <Input
+                    id="Adgroup_name"
+                    name="Adgroup_name"
+                    value={formData.Adgroup_name}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Adgroup_name ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Adgroup_name ? 'text-red-600' : 'text-gray-500'}`}>
+                    {`${formData.Adgroup_name.length}/${LIMITS.adgroupName}`} {fieldErrors.Adgroup_name && `• ${fieldErrors.Adgroup_name}`}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="Keywords" className="text-sm sm;text-base text-gray-800">Keywords (comma-separated)</Label>
+                  <Textarea
+                    id="Keywords"
+                    name="Keywords"
+                    value={formData.Keywords}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Keywords ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Keywords ? 'text-red-600' : 'text-gray-500'}`}>
+                    {`Longest keyword: ${keywordsLongest}/${LIMITS.keywordsPer}`} {fieldErrors.Keywords && `• ${fieldErrors.Keywords}`}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="Negative_keywords" className="text-sm sm:text-base text-gray-800">Negative Keywords (comma-separated)</Label>
+                  <Textarea
+                    id="Negative_keywords"
+                    name="Negative_keywords"
+                    value={formData.Negative_keywords}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Negative_keywords ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Negative_keywords ? 'text-red-600' : 'text-gray-500'}`}>
+                    {`Longest keyword: ${negativeKeywordsLongest}/${LIMITS.negativeKeywordsPer}`} {fieldErrors.Negative_keywords && `• ${fieldErrors.Negative_keywords}`}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="Final_urls" className="text-sm sm:text-base text-gray-800">Final URL</Label>
+                  <Input
+                    id="Final_urls"
+                    name="Final_urls"
+                    value={formData.Final_urls}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Final_urls ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Final_urls ? 'text-red-600' : 'text-gray-500'}`}>
+                    {`${formData.Final_urls.length}/${LIMITS.finalUrl}`} {fieldErrors.Final_urls && `• ${fieldErrors.Final_urls}`}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="Ad_headlines" className="text-sm sm:text-base text-gray-800">Ad Headlines (comma-separated)</Label>
+                  <Textarea
+                    id="Ad_headlines"
+                    name="Ad_headlines"
+                    value={formData.Ad_headlines}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Ad_headlines ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Ad_headlines ? 'text-red-600' : 'text-gray-500'}`}>
+                    {`Longest headline: ${headlineLongest}/${LIMITS.headlinePer}`} {fieldErrors.Ad_headlines && `• ${fieldErrors.Ad_headlines}`}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="Ad_descriptions" className="text-sm sm:text-base text-gray-800">Ad Descriptions (comma-separated)</Label>
+                  <Textarea
+                    id="Ad_descriptions"
+                    name="Ad_descriptions"
+                    value={formData.Ad_descriptions}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Ad_descriptions ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Ad_descriptions ? 'text-red-600' : 'text-gray-500'}`}>
+                    {`Longest description: ${descriptionLongest}/${LIMITS.descriptionPer}`} {fieldErrors.Ad_descriptions && `• ${fieldErrors.Ad_descriptions}`}
+                  </div>
+                </div>
            <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base py-2 sm:py-2.5" disabled={submitting}>
                   {submitting ? 'Saving...' : 'Save Template'}
                 </Button>
