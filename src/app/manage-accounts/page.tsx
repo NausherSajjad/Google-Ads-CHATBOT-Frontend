@@ -9,14 +9,51 @@ export default function SelectSubAccount() {
 
   const router = useRouter();
 
- async function fetchSubaccounts() {
+//  async function fetchSubaccounts() {
+//   const user = JSON.parse(localStorage.getItem('googleUser') || '{}');
+//   const email = user?.email;
+//   const mccId = localStorage.getItem('selectedCustomer');
+
+//   const res = await fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${email}&mcc_id=${mccId}`);
+//   const data = await res.json();
+//   setSubAccounts(data.accounts || []);
+// }
+
+async function fetchSubaccounts() {
   const user = JSON.parse(localStorage.getItem('googleUser') || '{}');
   const email = user?.email;
   const mccId = localStorage.getItem('selectedCustomer');
 
-  const res = await fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${email}&mcc_id=${mccId}`);
-  const data = await res.json();
-  setSubAccounts(data.accounts || []);
+  // Add retry logic with delay
+  const maxRetries = 3;
+  const delayMs = 2000; // 2 seconds delay between retries
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${email}&mcc_id=${mccId}`);
+      
+      if (res.ok) {
+        const data = await res.json();
+        setSubAccounts(data.accounts || []);
+        return; // Success, exit the function
+      }
+      
+      // If not the last attempt, wait before retrying
+      if (attempt < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+    } catch (error) {
+      console.error(`Attempt ${attempt} failed:`, error);
+      
+      // If not the last attempt, wait before retrying
+      if (attempt < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  
+  // All retries failed
+  console.error('Failed to fetch subaccounts after retries');
 }
 
 useEffect(() => {

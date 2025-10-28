@@ -409,7 +409,6 @@ export function AutomationProvider({ children }: { children: React.ReactNode }) 
       const close = openKeywordOptimizationStream({
         mccId: accountIds.mccId,
         customerId: accountIds.customerId || undefined,
-        spendThreshold: 10, // Default threshold
         onMessage: (payload) => {
           setKeywordConnected(true);
           

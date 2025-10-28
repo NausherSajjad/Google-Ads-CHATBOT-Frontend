@@ -31,6 +31,8 @@ const  TemplateForm=() =>{
     Final_urls: '',
     Ad_headlines: '',
     Ad_descriptions: '',
+    Budget: '',
+    Target_location: '',
   });
    const [sidebarOpen, setSidebarOpen] = useState(true);
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -83,6 +85,14 @@ const  TemplateForm=() =>{
       const tooLong = items.find(k => k.length > LIMITS.negativeKeywordsPer);
       if (tooLong) return `Each negative keyword max ${LIMITS.negativeKeywordsPer} characters`;
     }
+    if (name === 'Budget' && value) {
+      const num = Number(value);
+      if (Number.isNaN(num) || num < 0) return 'Enter a valid non-negative number';
+    }
+    if (name === 'Target_location' && value) {
+      // no strict validation; allow comma-separated regions
+      if (value.length > 2000) return 'Keep locations under 2000 characters';
+    }
     return '';
   };
 
@@ -121,6 +131,8 @@ const  TemplateForm=() =>{
         Ad_headlines: (formData['Ad_headlines'] || '').trim(),
         Ad_descriptions: (formData['Ad_descriptions'] || '').trim(),
         user_id: user?.user_id || '',
+        ...(formData['Budget'] ? { Budget: Number(formData['Budget']) } : {}),
+        ...(formData['Target_location'] ? { Target_location: formData['Target_location'].trim() } : {}),
       };
       // allow same name after backend delete (no client-side block)
       if (!mccId || !customerId) {
@@ -176,6 +188,8 @@ const  TemplateForm=() =>{
         Final_urls: '',
         Ad_headlines: '',
         Ad_descriptions: '',
+        Budget: '',
+        Target_location: '',
       });
       setFieldErrors({});
       // do not cache used template names to avoid blocking re-creation after delete
@@ -276,6 +290,36 @@ const  TemplateForm=() =>{
                 </div>
 
                 <div>
+                  <Label htmlFor="Budget" className="text-sm sm:text-base text-gray-800">Budget (optional)</Label>
+                  <Input
+                    id="Budget"
+                    name="Budget"
+                    type="number"
+                    value={formData.Budget}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Budget ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Budget ? 'text-red-600' : 'text-gray-500'}`}>
+                    {fieldErrors.Budget || 'Enter daily budget in your currency'}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="Target_location" className="text-sm sm:text-base text-gray-800">Target Location(s) (optional)</Label>
+                  <Textarea
+                    id="Target_location"
+                    name="Target_location"
+                    value={formData.Target_location}
+                    onChange={handleChange}
+                    className={`bg-white text-gray-800 text-sm sm:text-base ${fieldErrors.Target_location ? 'border-red-400 focus-visible:ring-red-500' : 'border-gray-200'}`}
+                    placeholder="e.g., United States, Canada"
+                  />
+                  <div className={`mt-1 text-xs ${fieldErrors.Target_location ? 'text-red-600' : 'text-gray-500'}`}>
+                    {fieldErrors.Target_location || 'Comma-separated list of countries/regions'}
+                  </div>
+                </div>
+
+                <div>
                   <Label htmlFor="Adgroup_name" className="text-sm sm:text-base text-gray-800">Ad Group Name</Label>
                   <Input
                     id="Adgroup_name"
@@ -290,7 +334,7 @@ const  TemplateForm=() =>{
                 </div>
 
                 <div>
-                  <Label htmlFor="Keywords" className="text-sm sm;text-base text-gray-800">Keywords (comma-separated)</Label>
+                  <Label htmlFor="Keywords" className="text-sm sm:text-base text-gray-800">Keywords (comma-separated)</Label>
                   <Textarea
                     id="Keywords"
                     name="Keywords"

@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Sidebar from "@/components/Sidebar";
 import { useAutomation } from "@/app/AutomationProvider";
-import { adjustCampaignBudget, getRequiredIds } from "@/lib/api";
+import { adjustCampaignBudget, getRequiredIds, saveThresholds } from "@/lib/api";
 import { 
   Clock, 
   DollarSign, 
@@ -338,6 +338,21 @@ const budgetHistory = automation?.budgetHistory || [];
     }
   };
 
+  const handleSetBudgetThreshold = async (campaignId: string) => {
+    try {
+      const threshold = editableThresholds[campaignId] ?? parseInt(defaultThreshold);
+      const budget = editableBudgets[campaignId] ?? campaigns.find(c => c.id === campaignId)?.monthlyBudget ?? 0;
+      if (!campaignId) return;
+      await saveThresholds({
+        campaign_id: campaignId,
+        threshold_percent: Number.isNaN(Number(threshold)) ? undefined : Number(threshold),
+        budget: Number.isNaN(Number(budget)) ? undefined : Number(budget),
+      });
+    } catch (e) {
+      console.warn('Failed to save thresholds', e);
+    }
+  };
+
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar 
@@ -663,6 +678,15 @@ const budgetHistory = automation?.budgetHistory || [];
                               />
                               <span className="text-xs text-gray-600">$</span>
                             </div>
+
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleSetBudgetThreshold(campaign.id)}
+                              className="h-8 px-3 text-xs border-gray-200"
+                            >
+                              Set
+                            </Button>
 
                           </div>
     </div>

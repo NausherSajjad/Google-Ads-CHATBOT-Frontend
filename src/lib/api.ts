@@ -496,3 +496,52 @@ export function openDisapprovalDetectionStream({
     es.close();
   };
 }
+
+// Thresholds and Keyword Matrices endpoints
+export interface SaveThresholdsPayload {
+  campaign_id: string;
+  threshold_percent?: number;
+  budget?: number;
+  business_hour_start?: string;
+  business_hour_end?: string;
+  weekend_pause?: boolean;
+  resume_on_month_start?: boolean;
+}
+
+export interface SaveKeywordMatricesPayload {
+  campaign_id: string;
+  spend_threshold?: number;
+  click_threshold?: number;
+  conversion_threshold?: number;
+  time_period_days?: number;
+  max_bid_increase_percent?: number;
+  max_bid_allowed?: number;
+}
+
+export async function saveThresholds(payload: SaveThresholdsPayload) {
+  const url = `${BASE_URL}/campaign/save_thresholds`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || 'Failed to save thresholds');
+  }
+  return res.json();
+}
+
+export async function saveKeywordMatrices(payload: SaveKeywordMatricesPayload) {
+  const url = `${BASE_URL}/campaign/save_keyword_metrices`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || 'Failed to save keyword matrices');
+  }
+  return res.json();
+}

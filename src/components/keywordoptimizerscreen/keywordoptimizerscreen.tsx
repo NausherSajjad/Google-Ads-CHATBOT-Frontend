@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Sidebar from "@/components/Sidebar";
-import { } from "@/lib/api";
+import { saveKeywordMatrices } from "@/lib/api";
 import { useAutomation } from "@/app/AutomationProvider";
 import  NegativeKeywords from './negativekeywords'
 import { 
@@ -38,6 +38,7 @@ interface Keyword {
   lastOptimized: string;
   currentBid: number;
   previousBid?: number;
+  campaignId?: string;
 }
 
 interface CampaignKeywordItem {
@@ -105,6 +106,7 @@ const keywords: Keyword[] = useMemo(() =>
     aiAction: k.action || 'None',
     lastOptimized: new Date().toLocaleString(),
     currentBid: k.bid_usd || 0,
+    campaignId: k.campaign_id || k.campaignId,
   }))
 , [keywordData]);
 
@@ -239,6 +241,24 @@ const keywords: Keyword[] = useMemo(() =>
 
   const handleResumeKeyword = (keywordId: string) => {
     console.log(`API: Resume keyword optimization for ${keywordId}`);
+  };
+
+  const [perKeywordThresholds, setPerKeywordThresholds] = useState<Record<string, { spend?: number; clicks?: number }>>({});
+  const handleSetKeywordThresholds = async (kw: Keyword) => {
+    try {
+      const values = perKeywordThresholds[kw.id] || {};
+      if (!kw.campaignId) {
+        console.warn('Missing campaign_id for keyword', kw.id);
+        return;
+      }
+      await saveKeywordMatrices({
+        campaign_id: kw.campaignId,
+        spend_threshold: typeof values.spend === 'number' ? values.spend : undefined,
+        click_threshold: typeof values.clicks === 'number' ? values.clicks : undefined,
+      });
+    } catch (e) {
+      console.warn('Failed to save keyword matrices', e);
+    }
   };
 
   return (
@@ -557,6 +577,51 @@ const keywords: Keyword[] = useMemo(() =>
                                 )}
                               </div>
                             </div>
+                          <div className="col-span-2 lg:col-span-2">
+                            <div className="grid grid-cols-3 gap-2 items-end">
+                              <div>
+                                <span className="text-gray-500">Spend Thresh</span>
+                                <input
+                                  type="number"
+                                  className="w-full mt-1 px-2 py-1 border border-gray-200 rounded text-xs"
+                                  value={perKeywordThresholds[keyword.id]?.spend ?? ''}
+                                  onChange={(e) => {
+                                    const v = e.target.value === '' ? undefined : Number(e.target.value);
+                                    setPerKeywordThresholds(prev => ({
+                                      ...prev,
+                                      [keyword.id]: { ...(prev[keyword.id]||{}), spend: Number.isNaN(Number(v)) ? undefined : Number(v) }
+                                    }));
+                                  }}
+                                  min={0}
+                                />
+                              </div>
+                              <div>
+                                <span className="text-gray-500">Click Thresh</span>
+                                <input
+                                  type="number"
+                                  className="w-full mt-1 px-2 py-1 border border-gray-200 rounded text-xs"
+                                  value={perKeywordThresholds[keyword.id]?.clicks ?? ''}
+                                  onChange={(e) => {
+                                    const v = e.target.value === '' ? undefined : Number(e.target.value);
+                                    setPerKeywordThresholds(prev => ({
+                                      ...prev,
+                                      [keyword.id]: { ...(prev[keyword.id]||{}), clicks: Number.isNaN(Number(v)) ? undefined : Number(v) }
+                                    }));
+                                  }}
+                                  min={0}
+                                />
+                              </div>
+                              <div className="flex">
+                                <button
+                                  className="mt-1 w-full px-3 py-1.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors disabled:opacity-50"
+                                  onClick={() => handleSetKeywordThresholds(keyword)}
+                                  disabled={!keyword.campaignId}
+                                >
+                                  Set
+                                </button>
+                              </div>
+                            </div>
+                          </div>
                             {/* Per-keyword thresholds (UI-only) commented out per request
                             <div className="space-y-1">
                               <span className="text-gray-500">Thresholds:</span>
