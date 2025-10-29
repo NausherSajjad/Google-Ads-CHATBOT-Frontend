@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import Sidebar from "@/components/Sidebar";
@@ -27,9 +27,11 @@ const DisapprovalDetectionScreen = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [alerts, setAlerts] = useState<SimpleAlert[]>([]);
   const [liveAlerts, setLiveAlerts] = useState<DisapprovalAlert[]>([]);
+  const [checkedEntities, setCheckedEntities] = useState<any[]>([]);
   const [connected, setConnected] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [initializing, setInitializing] = useState(false);
+  const streamCloserRef = useRef<null | (() => void)>(null);
   
   // Static fallback commented out per request (keep for future reference)
   // const staticAlerts: SimpleAlert[] = [
@@ -55,45 +57,60 @@ const DisapprovalDetectionScreen = () => {
 
   useEffect(() => { setMounted(true); }, []);
 
-  // Open SSE stream for disapproval detection
+  // Open SSE stream for disapproval detection - require BOTH IDs
   useEffect(() => {
     try {
       const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
-      if (!mccId) return;
+      const customerId = typeof window !== 'undefined' ? (localStorage.getItem('selectedSubAccount') || '') : '';
+      if (!mccId || !customerId) return;
 
+      setInitializing(true);
       const close = openDisapprovalDetectionStream({
         mccId,
+        customerId,
         onMessage: (data) => {
           console.log('Disapproval Detection SSE payload:', data);
           setConnected(true);
-          if (data.disapproved_entities && data.disapproved_entities.length > 0) {
-            setLiveAlerts(data.disapproved_entities);
-          }
+          setInitializing(false);
+          if (Array.isArray(data.checked_entities)) setCheckedEntities(data.checked_entities);
+          if (Array.isArray(data.disapproved_entities)) setLiveAlerts(data.disapproved_entities);
         },
         onError: (err) => {
           console.warn('Disapproval Detection SSE error', err);
           setConnected(false);
+          setInitializing(false);
+          try { streamCloserRef.current?.(); } catch {}
+          streamCloserRef.current = null;
         }
       });
-
+      streamCloserRef.current = close;
       return () => close();
     } catch (e) {
       console.warn('Failed to open disapproval detection stream', e);
     }
   }, []);
 
-  // Trigger a one-time API call when MCC is selected (SSE will also deliver data)
+  // Trigger a one-time API call once BOTH IDs are selected
   useEffect(() => {
     if (!mounted) return;
     const mccId = typeof window !== 'undefined' ? (localStorage.getItem('selectedCustomer') || '') : '';
-    if (!mccId) return;
+    const customerId = typeof window !== 'undefined' ? (localStorage.getItem('selectedSubAccount') || '') : '';
+    if (!mccId || !customerId) return;
     setInitializing(true);
     // Simple warm-up fetch to the SSE endpoint (non-blocking)
     (async () => {
       try {
         const url = new URL('http://127.0.0.1:8000/disapproval_detection_stream');
         url.searchParams.set('mcc_id', mccId);
-        await fetch(url.toString());
+        url.searchParams.set('customer_id', customerId);
+        const res = await fetch(url.toString());
+        try {
+          const json = await res.json();
+          if (json) {
+            if (Array.isArray(json.checked_entities)) setCheckedEntities(json.checked_entities);
+            if (Array.isArray(json.disapproved_entities)) setLiveAlerts(json.disapproved_entities);
+          }
+        } catch {}
       } catch (e) {
       } finally {
         setInitializing(false);
@@ -101,7 +118,7 @@ const DisapprovalDetectionScreen = () => {
     })();
   }, [mounted]);
 
-  // Use live alerts; if none, show an explicit "no alerts" message (no static fallback)
+  // Use live alerts; if none, show static UI derived from checked_entities
   const displayAlerts = liveAlerts.length > 0 ? convertLiveAlerts(liveAlerts) : [];
 
   const getTypeIcon = (type: string) => {
@@ -245,7 +262,7 @@ const DisapprovalDetectionScreen = () => {
           </Card>
       </div>
     </div>
-    {(!connected || initializing) && (
+    {initializing && (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] px-4">
         <div className="bg-white p-4 sm:p-6 rounded-lg shadow-lg flex items-center space-x-3 max-w-sm w-full">
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>

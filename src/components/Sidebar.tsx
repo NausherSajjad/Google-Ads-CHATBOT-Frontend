@@ -379,20 +379,73 @@ const getActiveItemFromPath = (pathname: string): string => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('googleUser');
-    localStorage.removeItem('selectedCustomer');
-    localStorage.removeItem('selectedSubAccount');
-    try {
-      // Clear auth cookie so middleware blocks protected routes
-      document.cookie = 'auth=; path=/; max-age=0';
-    } catch (e) {
-      console.warn('Failed clearing auth cookie', e);
-    }
-    router.push('/login');
-    setShowUserMenu(false);
-  };
+  // const handleLogout = () => {
+  //   localStorage.removeItem('googleUser');
+  //   localStorage.removeItem('selectedCustomer');
+  //   localStorage.removeItem('selectedSubAccount');
+  //   try {
+  //     // Clear auth cookie so middleware blocks protected routes
+  //     document.cookie = 'auth=; path=/; max-age=0';
+  //   } catch (e) {
+  //     console.warn('Failed clearing auth cookie', e);
+  //   }
+  //   router.push('/login');
+  //   setShowUserMenu(false);
+  // };
 
+//   const handleLogout = () => {
+//   // Clear chat messages before logout
+//   const key = getChatStorageKey();
+//   localStorage.removeItem(key);
+  
+//   localStorage.removeItem('googleUser');
+//   localStorage.removeItem('selectedCustomer');
+//   localStorage.removeItem('selectedSubAccount');
+  
+//   try {
+//     document.cookie = 'auth=; path=/; max-age=0';
+//   } catch (e) {
+//     console.warn('Failed clearing auth cookie', e);
+//   }
+  
+//   router.push('/login');
+//   setShowUserMenu(false);
+// };
+
+const handleLogout = () => {
+  // Clear all possible chat message keys
+  try {
+    const mcc = localStorage.getItem('selectedCustomer') || '';
+    const customer = localStorage.getItem('selectedSubAccount') || '';
+    
+    // Clear specific account chat
+    if (mcc && customer) {
+      localStorage.removeItem(`chatMessages:${mcc}:${customer}`);
+    }
+    if (mcc) {
+      localStorage.removeItem(`chatMessages:${mcc}`);
+    }
+    // Clear default chat
+    localStorage.removeItem('chatMessages');
+  } catch (e) {
+    console.warn('Failed clearing chat messages', e);
+  }
+  
+  // Clear user data
+  localStorage.removeItem('googleUser');
+  localStorage.removeItem('selectedCustomer');
+  localStorage.removeItem('selectedSubAccount');
+  
+  try {
+    // Clear auth cookie so middleware blocks protected routes
+    document.cookie = 'auth=; path=/; max-age=0';
+  } catch (e) {
+    console.warn('Failed clearing auth cookie', e);
+  }
+  
+  router.push('/login');
+  setShowUserMenu(false);
+};
   const handleSettingsClick = () => {
     if (onSettingsClick) {
       onSettingsClick();
@@ -552,6 +605,24 @@ const getActiveItemFromPath = (pathname: string): string => {
 
 <div className="flex-1 overflow-y-auto py-4">
   <nav className="px-3">
+ 
+    {/* <div className="mb-3">
+      <button
+        onClick={() => {
+          try { window.dispatchEvent(new Event('newChat')); } catch {}
+          if (onClose && isMobile) onClose();
+        }}
+        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 bg-blue-600 text-white hover:bg-blue-700`}
+        title={!isOpen ? 'New Chat' : undefined}
+      >
+        <div className="flex items-center space-x-3">
+          <MessageSquare size={18} className="flex-shrink-0" />
+          {isOpen && (
+            <span className="truncate">New Chat</span>
+          )}
+        </div>
+      </button>
+    </div> */}
     <ul className="space-y-2">
       {navigationItems.map((item) => {
         const Icon = item.icon;
@@ -560,7 +631,7 @@ const getActiveItemFromPath = (pathname: string): string => {
         
         return (
           <li key={item.id}>
-            {/* Main navigation item */}
+      
             {item.path ? (
               <Link 
                 href={item.path} 

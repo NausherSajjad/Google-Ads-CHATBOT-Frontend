@@ -717,10 +717,10 @@ const keywords: Keyword[] = useMemo(() =>
                   <div className="space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <h3 className="font-medium text-gray-800">Recent AI Actions</h3>
-                      <Button variant="outline" size="sm">
+                      {/* <Button variant="outline" size="sm">
                         <History className="w-3 h-3 mr-1" />
                         Export Log
-                      </Button>
+                      </Button> */}
                     </div>
                     
                     {optimizationHistory.map((action, idx) => (

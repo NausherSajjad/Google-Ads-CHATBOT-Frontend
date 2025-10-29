@@ -468,16 +468,19 @@ export interface DisapprovalEventPayload {
 
 export function openDisapprovalDetectionStream({
   mccId,
+  customerId,
   onMessage,
   onError,
 }: {
   mccId: string;
+  customerId?: string;
   onMessage: (data: DisapprovalEventPayload) => void;
   onError?: (error: any) => void;
 }) {
   const base = BASE_URL || 'http://127.0.0.1:8000';
   const url = new URL(`${base}/disapproval_detection_stream`);
   url.searchParams.set('mcc_id', mccId);
+  if (customerId) url.searchParams.set('customer_id', customerId);
 
   const es = new EventSource(url.toString());
   es.onmessage = (evt) => {

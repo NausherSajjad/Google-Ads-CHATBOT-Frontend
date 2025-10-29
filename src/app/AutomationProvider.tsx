@@ -277,7 +277,8 @@ export function AutomationProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     try {
       if (typeof window === 'undefined') return;
-      if (!accountIds.mccId) return;
+      // Require BOTH MCC and Customer IDs before connecting
+      if (!accountIds.mccId || !accountIds.customerId) return;
       
       // Close existing stream
       if (budgetStreamRef.current) {
@@ -291,7 +292,7 @@ export function AutomationProvider({ children }: { children: React.ReactNode }) 
 
       const close = openAutoManageStream({
         mccId: accountIds.mccId,
-        customerId: accountIds.customerId || undefined,
+        customerId: accountIds.customerId,
         onMessage: (data) => {
           setBudgetConnected(true);
           
@@ -398,7 +399,8 @@ export function AutomationProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     try {
       if (typeof window === 'undefined') return;
-      if (!accountIds.mccId) return;
+      // Require BOTH MCC and Customer IDs before connecting
+      if (!accountIds.mccId || !accountIds.customerId) return;
       
       // Close existing stream
       if (keywordStreamRef.current) {
@@ -408,7 +410,7 @@ export function AutomationProvider({ children }: { children: React.ReactNode }) 
       
       const close = openKeywordOptimizationStream({
         mccId: accountIds.mccId,
-        customerId: accountIds.customerId || undefined,
+        customerId: accountIds.customerId,
         onMessage: (payload) => {
           setKeywordConnected(true);
           

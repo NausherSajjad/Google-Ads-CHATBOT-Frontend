@@ -40,26 +40,50 @@ export default function Dashboard() {
     created_at: new Date().toISOString()
   });
 
-  useEffect(() => {
-  const savedMessages = localStorage.getItem('chatMessages');
-  if (savedMessages) {
+  // Helper to build per-account storage key
+  const getChatStorageKey = () => {
     try {
-      const parsed = JSON.parse(savedMessages);
-      setMessages(parsed.map((msg: any) => ({
-        ...msg,
-        timestamp: new Date(msg.timestamp)
-      })));
-    } catch (error) {
-      console.error('Error loading messages:', error);
+      const mcc = localStorage.getItem('selectedCustomer') || '';
+      const customer = localStorage.getItem('selectedSubAccount') || '';
+      if (mcc && customer) return `chatMessages:${mcc}:${customer}`;
+      if (mcc) return `chatMessages:${mcc}`;
+      return 'chatMessages';
+    } catch {
+      return 'chatMessages';
     }
-  }
-}, []);
+  };
 
-useEffect(() => {
-  if (messages.length > 0) {
-    localStorage.setItem('chatMessages', JSON.stringify(messages));
-  }
-}, [messages]);
+  // Initial load for current account
+  useEffect(() => {
+    const key = getChatStorageKey();
+    const saved = localStorage.getItem(key);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        setMessages(parsed.map((msg: any) => ({
+          ...msg,
+          timestamp: new Date(msg.timestamp)
+        })));
+      } catch (error) {
+        console.error('Error loading messages:', error);
+      }
+    } else {
+      setMessages([]);
+    }
+  }, []);
+
+  // Persist messages per account
+  useEffect(() => {
+    const key = getChatStorageKey();
+    try {
+      if (messages.length > 0) {
+        localStorage.setItem(key, JSON.stringify(messages));
+      } else {
+        // Keep storage clean when empty thread
+        localStorage.removeItem(key);
+      }
+    } catch {}
+  }, [messages]);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -104,7 +128,8 @@ useEffect(() => {
 
   const inputBarStyle: React.CSSProperties = {
   position: 'fixed',
-  left: sidebarOpen ? '280px' : '0', 
+  // left: sidebarOpen ? '280px' : '0', 
+  left:'0',
   right: '0',
   ...((isDesktop && !isInitialLoad)
     ? (messages.length > 0 
@@ -129,14 +154,15 @@ useEffect(() => {
   zIndex: 20
 };
   // Handle logout
-  const handleLogout = () => {
-    // Clear stored user data
-    localStorage.removeItem('googleUser');
-    localStorage.removeItem('selectedCustomer');
-    localStorage.removeItem('selectedSubAccount');
-    // Redirect to login
-    router.push('/login');
-  };
+  // const handleLogout = () => {
+  //   // Clear stored user data
+  //   localStorage.removeItem('googleUser');
+  //   localStorage.removeItem('selectedCustomer');
+  //   localStorage.removeItem('selectedSubAccount');
+  //   // Redirect to login
+  //   router.push('/login');
+  // };
+
 
   // Scroll to bottom when new messages are added
   useEffect(() => {
@@ -187,6 +213,52 @@ useEffect(() => {
     document.addEventListener("mousedown", handleClickOutside);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  // React to account switch and new chat events
+  useEffect(() => {
+    const handleAccountChanged = () => {
+      const key = getChatStorageKey();
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          setMessages(parsed.map((msg: any) => ({
+            ...msg,
+            timestamp: new Date(msg.timestamp)
+          })));
+        } catch {
+          setMessages([]);
+        }
+      } else {
+        setMessages([]);
+      }
+      setCurrentChat({
+        chat_id: `chat-${Date.now()}`,
+        title: 'New Chat',
+        created_at: new Date().toISOString()
+      });
+    };
+
+    const handleNewChat = () => {
+      const key = getChatStorageKey();
+      try {
+        localStorage.removeItem(key);
+      } catch {}
+      setMessages([]);
+      setCurrentChat({
+        chat_id: `chat-${Date.now()}`,
+        title: 'New Chat',
+        created_at: new Date().toISOString()
+      });
+    };
+
+    window.addEventListener('accountChanged', handleAccountChanged);
+    window.addEventListener('newChat', handleNewChat);
+    return () => {
+      window.removeEventListener('accountChanged', handleAccountChanged);
+      window.removeEventListener('newChat', handleNewChat);
     };
   }, []);
 
@@ -305,6 +377,7 @@ const handleNotificationClick = () => {
     onToggle={() => setSidebarOpen(!sidebarOpen)}
     onClose={() => setSidebarOpen(false)}
     onSettingsClick={() => setShowSettingsModal(true)} 
+
   />
   
   {sidebarOpen && (
@@ -330,11 +403,11 @@ const handleNotificationClick = () => {
   </button>
 </div>
 
-<div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center w-full pointer-events-none">
-  <h1 className={`text-lg font-semibold text-gray-800 dark:text-white pointer-events-auto ${sidebarOpen ? "ml-64" : "ml-8"}`}>
-   Google Ads ChatBot
+<div className="flex-1 flex justify-center">
+  <h1 className="text-lg font-semibold text-gray-800 dark:text-white">
+    Google Ads ChatBot
   </h1>
-</div>
+  </div>
 
 <div className="flex items-center min-w-[48px] justify-end">
   <button
@@ -352,9 +425,10 @@ const handleNotificationClick = () => {
   ref={chatContainerRef}
   className="flex-1 overflow-y-auto scroll-smooth w-full pb-[200px] md:pb-[180px]"
 >
-  <div className={`max-w-3xl w-full transition-all duration-300 mx-auto px-4 ${
+  {/* <div className={`max-w-3xl w-full transition-all duration-300 mx-auto px-4 ${
   sidebarOpen && isDesktop ? 'md:mr-[140px]' : ''
-}`}>
+}`}> */}
+<div className="max-w-3xl w-full transition-all duration-300 mx-auto px-4">
     {messages.map((message) => (
       <div key={message.id} className="flex mb-4 w-full">
         <div
