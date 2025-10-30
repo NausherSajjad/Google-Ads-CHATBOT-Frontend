@@ -483,7 +483,7 @@ const keywords: Keyword[] = useMemo(() =>
         <p className="text-xs text-gray-700">Conversions: <span className="font-semibold">{totalConversions}</span></p>
         <p className="text-xs text-gray-700">Spend: <span className="font-semibold">${totalSpend}</span></p>
         
-        <div className="mt-3 pt-3 border-t border-gray-200">
+        {/* <div className="mt-3 pt-3 border-t border-gray-200">
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="text-xs text-gray-600">Spend Threshold</label>
@@ -505,7 +505,7 @@ const keywords: Keyword[] = useMemo(() =>
           <button className="mt-2 w-full px-3 py-1.5 bg-red-600 text-white text-xs rounded hover:bg-red-700 transition-colors">
             Set Thresholds
           </button>
-        </div>
+        </div> */}
       </div>
       <div className="p-2 bg-red-100 rounded-lg ml-4">
         <AlertTriangle className="w-4 h-4 lg:w-6 lg:h-6 text-red-600" />

@@ -349,12 +349,15 @@ const handleSendMessage = async (e: React.FormEvent) => {
     }
   };
 
-  // Auto resize textarea as user types
+  // Auto resize textarea as user types (keep compact and scroll when long)
   const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const target = e.target;
     setInputValue(target.value);
+    const maxHeightPx = 160;
     target.style.height = "auto";
-    target.style.height = `${Math.min(target.scrollHeight, 200)}px`;
+    const nextHeight = Math.min(target.scrollHeight, maxHeightPx);
+    target.style.height = `${nextHeight}px`;
+    target.style.overflowY = target.scrollHeight > maxHeightPx ? "auto" : "hidden";
   };
 
   const toggleMoreMenu = () => {
@@ -432,7 +435,7 @@ const handleNotificationClick = () => {
     {messages.map((message) => (
       <div key={message.id} className="flex mb-4 w-full">
         <div
-          className={`max-w-[85%] md:max-w-[90%] px-3 py-2 rounded-lg ${
+          className={`max-w-[85%] md:max-w-[90%] px-3 py-2 rounded-lg break-words whitespace-pre-wrap ${
             message.isUser
               ? "bg-gray-100 dark:bg-[#2e2e2e] text-gray-800 dark:text-white ml-auto"
               : "text-gray-800 dark:text-white"
@@ -511,9 +514,9 @@ const handleNotificationClick = () => {
             onChange={handleInput}
             onKeyDown={handleKeyDown}
             placeholder="Type your message..."
-            className="w-full mt-1 py-5 pl-4 pr-14 bg-gray-100 dark:bg-[#2e2e2e] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-hidden text-gray-800 dark:text-white text-base md:text-[15px] transition-all duration-200"
+            className="w-full mt-1 py-3 pl-4 pr-14 bg-gray-100 dark:bg-[#2e2e2e] rounded-3xl shadow-md border border-gray-300 dark:border-gray-600 resize-none overflow-auto text-gray-800 dark:text-white text-base md:text-[15px] transition-all duration-200"
             rows={1}
-            style={{ minHeight: "100px", maxHeight: "250px" }}
+            style={{ minHeight: "48px", maxHeight: "160px" }}
             disabled={isProcessing}
           />
           <div className="absolute right-2 flex gap-2">
