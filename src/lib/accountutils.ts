@@ -1,4 +1,3 @@
-// Account management utility for Google Ads application
 export interface AccountData {
   selectedCustomer: string;
   selectedSubAccount: string;
@@ -6,13 +5,23 @@ export interface AccountData {
   subAccounts: Array<{ customer_id: string; name?: string }>;
 }
 
-// In-memory cache
 let cachedAccountData: AccountData | null = null;
+
+const isBrowser = () => typeof window !== 'undefined' && typeof localStorage !== 'undefined';
 
 // Get account data from cache or localStorage
 export const getAccountData = (): AccountData => {
   if (!cachedAccountData) {
     try {
+      if (!isBrowser()) {
+        // SSR-safe defaults
+        return {
+          selectedCustomer: '',
+          selectedSubAccount: '',
+          customerIds: [],
+          subAccounts: []
+        };
+      }
       cachedAccountData = {
         selectedCustomer: localStorage.getItem('selectedCustomer') || '',
         selectedSubAccount: localStorage.getItem('selectedSubAccount') || '',
@@ -38,6 +47,7 @@ export const updateAccountData = (updates: Partial<AccountData>) => {
   cachedAccountData = { ...currentData, ...updates };
   
   try {
+    if (!isBrowser()) return;
     // Update localStorage
     if (updates.selectedCustomer !== undefined) {
       if (updates.selectedCustomer) {
@@ -64,9 +74,11 @@ export const updateAccountData = (updates: Partial<AccountData>) => {
     }
     
     // Broadcast change to other components/tabs
-    window.dispatchEvent(new CustomEvent('accountDataChanged', {
-      detail: cachedAccountData
-    }));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('accountDataChanged', {
+        detail: cachedAccountData
+      }));
+    }
     
   } catch (error) {
     console.warn('Error updating account data:', error);
@@ -76,6 +88,7 @@ export const updateAccountData = (updates: Partial<AccountData>) => {
 // Cache customer-specific sub accounts
 export const cacheSubAccountsForCustomer = (customerId: string, subAccounts: Array<{ customer_id: string; name?: string }>) => {
   try {
+    if (!isBrowser()) return;
     const cacheKey = `cachedSubAccounts_${customerId}`;
     localStorage.setItem(cacheKey, JSON.stringify(subAccounts));
     updateAccountData({ subAccounts });
@@ -87,6 +100,7 @@ export const cacheSubAccountsForCustomer = (customerId: string, subAccounts: Arr
 // Get cached sub accounts for specific customer
 export const getCachedSubAccounts = (customerId: string): Array<{ customer_id: string; name?: string }> => {
   try {
+    if (!isBrowser()) return [];
     const cacheKey = `cachedSubAccounts_${customerId}`;
     const cached = localStorage.getItem(cacheKey);
     return cached ? JSON.parse(cached) : [];
@@ -99,6 +113,7 @@ export const getCachedSubAccounts = (customerId: string): Array<{ customer_id: s
 // Clear all cached data
 export const clearAccountCache = () => {
   try {
+    if (!isBrowser()) return;
     localStorage.removeItem('cachedCustomerIds');
     
     // Remove all customer-specific sub account caches
@@ -112,7 +127,9 @@ export const clearAccountCache = () => {
     cachedAccountData = null;
     
     // Broadcast cache clear event
-    window.dispatchEvent(new CustomEvent('accountCacheCleared'));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('accountCacheCleared'));
+    }
     
   } catch (error) {
     console.warn('Error clearing account cache:', error);
@@ -155,14 +172,18 @@ export const setupAccountListener = (callback: (data: AccountData) => void): (()
   };
   
   // Listen for account changes and cache clears
-  window.addEventListener('accountDataChanged', handleAccountChange as EventListener);
-  window.addEventListener('accountCacheCleared', handleCacheCleared);
-  window.addEventListener('storage', () => callback(syncAccountData()));
+  if (typeof window !== 'undefined') {
+    window.addEventListener('accountDataChanged', handleAccountChange as EventListener);
+    window.addEventListener('accountCacheCleared', handleCacheCleared);
+    window.addEventListener('storage', () => callback(syncAccountData()));
+  }
   
   // Return cleanup function
   return () => {
-    window.removeEventListener('accountDataChanged', handleAccountChange as EventListener);
-    window.removeEventListener('accountCacheCleared', handleCacheCleared);
-    window.removeEventListener('storage', () => callback(syncAccountData()));
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('accountDataChanged', handleAccountChange as EventListener);
+      window.removeEventListener('accountCacheCleared', handleCacheCleared);
+      window.removeEventListener('storage', () => callback(syncAccountData()));
+    }
   };
 };

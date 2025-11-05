@@ -727,6 +727,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const BulkCampaignForm = () => {
   const [template, setTemplate] = useState("");
@@ -736,6 +737,7 @@ const BulkCampaignForm = () => {
   const [budget, setBudget] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [biddingStrategy, setBiddingStrategy] = useState("MAXIMIZE_CLICKS");
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [feedback, setFeedback] = useState<null | string>(null);
@@ -826,7 +828,7 @@ const BulkCampaignForm = () => {
 
     try {
       // Simple client-side validations
-      if (!template || !campaignName || !budget || !startDate || !endDate) {
+      if (!template || !campaignName || !budget || !startDate || !endDate || !biddingStrategy) {
         setFeedbackType('error');
         setFeedback('Please fill all required fields.');
         return;
@@ -905,9 +907,10 @@ const BulkCampaignForm = () => {
         body: JSON.stringify({
           template_name: template,
           bulk_campaign_name: campaignName,
-          budget_per_campaign: Number(budget),
+          budget_amount: Number(budget),
           start_date: normalizedStartDate,
-          end_date: normalizedEndDate
+          end_date: normalizedEndDate,
+          bidding_strategy: biddingStrategy
         })
       });
       
@@ -1023,7 +1026,7 @@ const BulkCampaignForm = () => {
 
                   {/* Budget */}
                   <div>
-                    <Label htmlFor="budget" className="text-sm sm:text-base text-gray-800">Budget per Campaign (USD)</Label>
+                    <Label htmlFor="budget" className="text-sm sm:text-base text-gray-800">Budget Amount (USD)</Label>
                     <Input
                       id="budget"
                       type="number"
@@ -1033,6 +1036,21 @@ const BulkCampaignForm = () => {
                       required
                       className="bg-white border-gray-200 text-gray-800 text-sm sm:text-base"
                     />
+                  </div>
+
+                  {/* Bidding Strategy */}
+                  <div>
+                    <Label htmlFor="bidding_strategy" className="text-sm sm:text-base text-gray-800">Bidding Strategy</Label>
+                    <Select value={biddingStrategy} onValueChange={setBiddingStrategy}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select strategy" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="MANUAL_CPC">Manual CPC</SelectItem>
+                        <SelectItem value="MAXIMIZE_CLICKS">Maximize Clicks</SelectItem>
+                        <SelectItem value="MAXIMIZE_CONVERSIONS">Maximize Conversions</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   {/* Start Date */}

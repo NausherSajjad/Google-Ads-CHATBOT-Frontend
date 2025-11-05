@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import Sidebar from "@/components/Sidebar"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
 // Character limits aligned to common Google Ads patterns
@@ -260,37 +261,41 @@ const  TemplateForm=() =>{
 
                 <div>
                   <Label htmlFor="Campaign_type" className="text-sm sm:text-base text-gray-800">Campaign Type</Label>
-                  <select
-                    id="Campaign_type"
-                    name="Campaign_type"
+                  <Select
                     value={formData.Campaign_type}
-                    onChange={e => handleChange(e as any)}
-                    className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm sm:text-base text-gray-800 focus:outline-none"
+                    onValueChange={(v) => handleChange({ target: { name: 'Campaign_type', value: v } } as any)}
                   >
-                    <option value="SEARCH">SEARCH</option>
-                    <option value="DISPLAY">DISPLAY</option>
-                    <option value="VIDEO">VIDEO</option>
-                    <option value="PERFORMANCE_MAX">PERFORMANCE_MAX</option>
-                  </select>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="SEARCH">Search</SelectItem>
+                      <SelectItem value="DISPLAY">Display</SelectItem>
+                      <SelectItem value="VIDEO">Video</SelectItem>
+                      <SelectItem value="PERFORMANCE_MAX">Performance Max</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div>
                   <Label htmlFor="Objective" className="text-sm sm:text-base text-gray-800">Objective</Label>
-                  <select
-                    id="Objective"
-                    name="Objective"
+                  <Select
                     value={formData.Objective}
-                    onChange={e => handleChange(e as any)}
-                    className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm sm:text-base text-gray-800 focus:outline-none"
+                    onValueChange={(v) => handleChange({ target: { name: 'Objective', value: v } } as any)}
                   >
-                    <option value="SALES">SALES</option>
-                    <option value="LEADS">LEADS</option>
-                    <option value="WEBSITE_TRAFFIC">WEBSITE_TRAFFIC</option>
-                  </select>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select objective" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="SALES">Sales</SelectItem>
+                      <SelectItem value="LEADS">Leads</SelectItem>
+                      <SelectItem value="WEBSITE_TRAFFIC">Website Traffic</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div>
-                  <Label htmlFor="Budget" className="text-sm sm:text-base text-gray-800">Budget (optional)</Label>
+                  <Label htmlFor="Budget" className="text-sm sm:text-base text-gray-800">Budget <span className='text-[12px]'>(optional)</span> </Label>
                   <Input
                     id="Budget"
                     name="Budget"
@@ -304,7 +309,7 @@ const  TemplateForm=() =>{
                   </div>
                 </div>
 
-                <div>
+                {/* <div>
                   <Label htmlFor="Target_location" className="text-sm sm:text-base text-gray-800">Target Location(s) (optional)</Label>
                   <Textarea
                     id="Target_location"
@@ -317,7 +322,7 @@ const  TemplateForm=() =>{
                   <div className={`mt-1 text-xs ${fieldErrors.Target_location ? 'text-red-600' : 'text-gray-500'}`}>
                     {fieldErrors.Target_location || 'Comma-separated list of countries/regions'}
                   </div>
-                </div>
+                </div> */}
 
                 <div>
                   <Label htmlFor="Adgroup_name" className="text-sm sm:text-base text-gray-800">Ad Group Name</Label>
@@ -334,7 +339,7 @@ const  TemplateForm=() =>{
                 </div>
 
                 <div>
-                  <Label htmlFor="Keywords" className="text-sm sm:text-base text-gray-800">Keywords (comma-separated)</Label>
+                  <Label htmlFor="Keywords" className="text-sm sm:text-base text-gray-800">Keywords <span className='text-[12px]'>(comma-separated)</span></Label>
                   <Textarea
                     id="Keywords"
                     name="Keywords"
@@ -348,7 +353,7 @@ const  TemplateForm=() =>{
                 </div>
 
                 <div>
-                  <Label htmlFor="Negative_keywords" className="text-sm sm:text-base text-gray-800">Negative Keywords (comma-separated)</Label>
+                  <Label htmlFor="Negative_keywords" className="text-sm sm:text-base text-gray-800">Negative Keywords <span className='text-[12px]'>(comma-separated)</span></Label>
                   <Textarea
                     id="Negative_keywords"
                     name="Negative_keywords"
@@ -376,7 +381,7 @@ const  TemplateForm=() =>{
                 </div>
 
                 <div>
-                  <Label htmlFor="Ad_headlines" className="text-sm sm:text-base text-gray-800">Ad Headlines (comma-separated)</Label>
+                  <Label htmlFor="Ad_headlines" className="text-sm sm:text-base text-gray-800">Ad Headlines <span className='text-[12px]'>(comma-separated)</span></Label>
                   <Textarea
                     id="Ad_headlines"
                     name="Ad_headlines"
@@ -390,7 +395,7 @@ const  TemplateForm=() =>{
                 </div>
 
                 <div>
-                  <Label htmlFor="Ad_descriptions" className="text-sm sm:text-base text-gray-800">Ad Descriptions (comma-separated)</Label>
+                  <Label htmlFor="Ad_descriptions" className="text-sm sm:text-base text-gray-800">Ad Descriptions <span className='text-[12px]'>(comma-separated)</span></Label>
                   <Textarea
                     id="Ad_descriptions"
                     name="Ad_descriptions"
