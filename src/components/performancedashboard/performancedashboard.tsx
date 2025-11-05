@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,6 +94,9 @@ const [endDate, setEndDate] = useState(defaultDates.endDate);
 
 
   
+  const loadPerformanceInProgressRef = useRef(false);
+  const lastLoadKeyRef = useRef<string>('');
+
   const loadPerformance = useCallback(async (showLoadingOverlay = false) => {
     if (!mounted) return;
     
@@ -102,51 +105,72 @@ const [endDate, setEndDate] = useState(defaultDates.endDate);
       return;
     }
 
-   setIsLoading(true);
-if (showLoadingOverlay) {
-  setIsRefreshing(true);
-}
+    const mccId = mounted ? localStorage.getItem("selectedCustomer") || "" : "";
+    const customerId = account || (mounted ? localStorage.getItem("selectedSubAccount") || "" : "");
+
+    if (!mccId || !customerId) {
+      setFeedback("Please select Customer account in the sidebar.");
+      clearData();
+      return;
+    }
+
+    // Request deduplication: prevent multiple simultaneous calls with same params
+    const loadKey = `${mccId}_${customerId}_${startDate}_${endDate}_${campaignName || 'all'}`;
+    if (loadPerformanceInProgressRef.current || lastLoadKeyRef.current === loadKey) {
+      console.log('Performance load already in progress or duplicate request, skipping');
+      return;
+    }
+
+    loadPerformanceInProgressRef.current = true;
+    lastLoadKeyRef.current = loadKey;
+    setIsLoading(true);
+    if (showLoadingOverlay) {
+      setIsRefreshing(true);
+    }
     setFeedback(null);
 
     try {
-      const mccId = mounted ? localStorage.getItem("selectedCustomer") || "" : "";
-      const customerId = account || (mounted ? localStorage.getItem("selectedSubAccount") || "" : "");
+      // If campaign name is selected, only fetch that specific campaign (skip all campaigns call)
+      if (campaignName.trim()) {
+        const data = await fetchCampaignPerformance({
+          mccId,
+          customerId,
+          startDate,
+          endDate,
+          campaignName: campaignName.trim(),
+        });
 
-      if (!mccId || !customerId) {
-        setFeedback("Please select Customer account in the sidebar.");
-        clearData();
-        return;
+        setTotals(data.totals);
+        setCampaigns(data.campaigns || []);
+        setAllCampaigns(data.campaigns || []); // Use same data for dropdown
+
+        const trend = (data.campaigns || []).map((c: any, idx: number) => ({
+          dateLabel: `Day ${idx + 1}`,
+          clicks: parseNumber(c.clicks),
+          cost: parseNumber(c.cost),
+        }));
+        setTrendSeries(trend);
+      } else {
+        // Only fetch all campaigns when no specific campaign is selected
+        const allCampaignsData = await fetchCampaignPerformance({
+          mccId,
+          customerId,
+          startDate,
+          endDate,
+        });
+        
+        setAllCampaigns(allCampaignsData.campaigns || []);
+        setTotals(allCampaignsData.totals);
+        setCampaigns(allCampaignsData.campaigns || []);
+
+        const trend = (allCampaignsData.campaigns || []).map((c: any, idx: number) => ({
+          dateLabel: `Day ${idx + 1}`,
+          clicks: parseNumber(c.clicks),
+          cost: parseNumber(c.cost),
+        }));
+        setTrendSeries(trend);
       }
 
-      const allCampaignsData = await fetchCampaignPerformance({
-        mccId,
-        customerId,
-        startDate,
-        endDate,
-      });
-      
-      
-      setAllCampaigns(allCampaignsData.campaigns || []);
-
-      const data = campaignName.trim() 
-        ? await fetchCampaignPerformance({
-            mccId,
-            customerId,
-            startDate,
-            endDate,
-            campaignName: campaignName.trim(),
-          })
-        : allCampaignsData;
-
-      setTotals(data.totals);
-      setCampaigns(data.campaigns || []);
-
-      const trend = (data.campaigns || []).map((c: any, idx: number) => ({
-        dateLabel: `Day ${idx + 1}`,
-        clicks: parseNumber(c.clicks),
-        cost: parseNumber(c.cost),
-      }));
-      setTrendSeries(trend);
       setFeedback(null);
     } catch (err: any) {
       console.error("Error loading performance:", err);
@@ -157,11 +181,18 @@ if (showLoadingOverlay) {
       );
       clearData();
    } finally {
-  setIsLoading(false);
-  if (showLoadingOverlay) {
-    setIsRefreshing(false);
+    setIsLoading(false);
+    if (showLoadingOverlay) {
+      setIsRefreshing(false);
+    }
+    loadPerformanceInProgressRef.current = false;
+    // Reset load key after a delay to allow retries
+    setTimeout(() => {
+      if (lastLoadKeyRef.current === loadKey) {
+        lastLoadKeyRef.current = '';
+      }
+    }, 1000);
   }
-}
   }, [mounted, account, campaignName, startDate, endDate]);
 
   const clearDateRange = () => {
@@ -175,17 +206,13 @@ if (showLoadingOverlay) {
     if (!mounted) return;
    
     if (selectedCustomer && selectedSubAccount && areDatesValid(startDate, endDate)) {
-      console.log("Auto-loading performance data...", {
-        selectedCustomer,
-        selectedSubAccount,
-        account,
-        campaignName,
-        startDate,
-        endDate
-      });
-      loadPerformance(false); 
+      // Debounce to prevent rapid-fire calls when multiple dependencies change
+      const timeoutId = setTimeout(() => {
+        loadPerformance(false); 
+      }, 200);
+      
+      return () => clearTimeout(timeoutId);
     } else {
-     
       clearData();
       setAvailableCampaigns([]);
     }
@@ -198,11 +225,12 @@ if (showLoadingOverlay) {
 
   useEffect(() => {
     if (mounted && areDatesValid(tempStartDate, tempEndDate)) {
+      // Reduced delay from 500ms to 100ms for faster response
       const timeoutId = setTimeout(() => {
         setStartDate(tempStartDate);
         setEndDate(tempEndDate);
         setDatePickerComplete(true);
-      }, 500);
+      }, 100);
       
       return () => clearTimeout(timeoutId);
     }

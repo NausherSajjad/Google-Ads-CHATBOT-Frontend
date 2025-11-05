@@ -720,7 +720,7 @@
 
 
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -752,40 +752,89 @@ const BulkCampaignForm = () => {
   }, []);
 
   // Fetch templates when customer/subaccount is available
-  const fetchTemplates = async () => {
-    if (!selectedCustomer || !selectedSubAccount) {
+  const fetchInProgressRef = React.useRef(false);
+  const lastFetchKeyRef = React.useRef<string>('');
+  
+  const fetchTemplates = React.useCallback(async () => {
+    // Strict validation: ensure both params are present and not empty
+    const mccId = selectedCustomer?.trim() || '';
+    const customerId = selectedSubAccount?.trim() || '';
+    
+    if (!mccId || !customerId) {
       return;
     }
 
+    // Request deduplication: prevent multiple simultaneous calls with same params
+    const fetchKey = `${mccId}_${customerId}`;
+    if (fetchInProgressRef.current || lastFetchKeyRef.current === fetchKey) {
+      console.log('Fetch already in progress or duplicate request, skipping');
+      return;
+    }
+
+    fetchInProgressRef.current = true;
+    lastFetchKeyRef.current = fetchKey;
     setTemplatesLoading(true);
+    
     try {
-      const response = await fetch(
-        `http://127.0.0.1:8000/campaign/list-templates?customer_id=${selectedSubAccount}&mcc_id=${selectedCustomer}`
-      );
+      // Use URLSearchParams to properly encode params
+      const url = new URL('http://127.0.0.1:8000/campaign/list-templates');
+      url.searchParams.set('customer_id', customerId);
+      url.searchParams.set('mcc_id', mccId);
+      
+      const response = await fetch(url.toString());
+      
+      // Check response status before parsing JSON
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('API error:', response.status, errorText);
+        setTemplates([]);
+        return;
+      }
+      
       const data = await response.json();
       
-      const transformedTemplates = data.templates?.map((template: any) => ({
+      // Validate response structure
+      if (!data || !Array.isArray(data.templates)) {
+        console.warn('Invalid response structure:', data);
+        setTemplates([]);
+        return;
+      }
+      
+      const transformedTemplates = data.templates.map((template: any) => ({
         id: template.id,
         name: template.Template_name,
         description: template.Ad_description || 'No description available',
         defaultBudget: (template.Budget ?? 0).toString(),
         defaultLocations: template.Target_location || 'Not specified',
         defaultObjective: template.keywords || ''
-      })) || [];
+      }));
       
       setTemplates(transformedTemplates);
     } catch (error) {
       console.error('Error fetching templates:', error);
+      setTemplates([]);
     } finally {
       setTemplatesLoading(false);
+      fetchInProgressRef.current = false;
+      // Reset fetch key after a delay to allow retries
+      setTimeout(() => {
+        if (lastFetchKeyRef.current === fetchKey) {
+          lastFetchKeyRef.current = '';
+        }
+      }, 1000);
     }
-  };
+  }, [selectedCustomer, selectedSubAccount]);
 
   useEffect(() => {
     if (selectedCustomer && selectedSubAccount) {
-      fetchTemplates();
+      // Debounce to prevent rapid-fire calls (reduced from 300ms to 100ms)
+      const timeoutId = setTimeout(() => {
+        fetchTemplates();
+      }, 100);
+      
+      return () => clearTimeout(timeoutId);
     }
-  }, [selectedCustomer, selectedSubAccount]);
+  }, [selectedCustomer, selectedSubAccount, fetchTemplates]);
 
   // Handle storage changes
   useEffect(() => {

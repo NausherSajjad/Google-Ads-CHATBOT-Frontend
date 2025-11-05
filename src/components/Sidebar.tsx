@@ -228,7 +228,18 @@ const getActiveItemFromPath = (pathname: string): string => {
   }, [userInfo?.email]);
 
   const fetchSubAccounts = React.useCallback(async () => {
-    if (!userInfo?.email || !selectedCustomer) return;
+    // Strict validation: ensure both params are present and valid before API call
+    if (!userInfo?.email || !selectedCustomer || isRefreshing) {
+      return;
+    }
+    
+    // Validate email format and customer ID are not empty strings
+    const email = userInfo.email.trim();
+    const mccId = selectedCustomer.trim();
+    if (!email || !mccId) {
+      console.warn('Skipping fetchSubAccounts: invalid email or mcc_id');
+      return;
+    }
     
     // Check if already cached for this customer
     const cached = getCachedSubAccounts(selectedCustomer);
@@ -239,8 +250,31 @@ const getActiveItemFromPath = (pathname: string): string => {
     
     setLoadingSubAccounts(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${userInfo.email}&mcc_id=${selectedCustomer}`);
+      // Use URLSearchParams to properly encode params
+      const url = new URL('http://127.0.0.1:8000/ads/list-managed-accounts');
+      url.searchParams.set('user_email', email);
+      url.searchParams.set('mcc_id', mccId);
+      
+      const res = await fetch(url.toString());
+      
+      // Check response status before parsing JSON
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.error('API error:', res.status, errorText);
+        setError(`Failed to load accounts (${res.status}). Please try again.`);
+        setSubAccounts([]);
+        return;
+      }
+      
       const data = await res.json();
+      
+      // Validate response structure
+      if (!data || !Array.isArray(data.accounts)) {
+        console.warn('Invalid response structure:', data);
+        setError('Invalid response from server. Please try again.');
+        setSubAccounts([]);
+        return;
+      }
       
       const accounts = data.accounts || [];
       setSubAccounts(accounts);
@@ -248,15 +282,16 @@ const getActiveItemFromPath = (pathname: string): string => {
       
       // Cache using utility
       cacheSubAccountsForCustomer(selectedCustomer, accounts);
-      console.log ("Accounts", accounts)
+      console.log("Accounts", accounts);
 
     } catch (error) {
       console.error('Error fetching sub accounts:', error);
-      setError('Unable to load customer accounts. Please try again.');
+      setError('Unable to load customer accounts. Please check your connection and try again.');
+      setSubAccounts([]);
     } finally {
       setLoadingSubAccounts(false);
     }
-  }, [userInfo?.email, selectedCustomer]);
+  }, [userInfo?.email, selectedCustomer, isRefreshing]);
 
   // Auto-refresh cache every 30 minutes
   useEffect(() => {
@@ -292,12 +327,45 @@ const getActiveItemFromPath = (pathname: string): string => {
   }, [selectedCustomer, userInfo?.email, fetchSubAccounts]); // Added fetchSubAccounts as dependency
 
   const fetchSubAccountsForCustomer = async (customerId: string) => {
-    if (!userInfo?.email || !customerId) return;
+    // Strict validation: ensure both params are present and valid
+    if (!userInfo?.email || !customerId || isRefreshing) {
+      return;
+    }
+    
+    const email = userInfo.email.trim();
+    const mccId = customerId.trim();
+    if (!email || !mccId) {
+      console.warn('Skipping fetchSubAccountsForCustomer: invalid email or mcc_id');
+      return;
+    }
     
     setLoadingSubAccounts(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8000/ads/list-managed-accounts?user_email=${userInfo.email}&mcc_id=${customerId}`);
+      // Use URLSearchParams to properly encode params
+      const url = new URL('http://127.0.0.1:8000/ads/list-managed-accounts');
+      url.searchParams.set('user_email', email);
+      url.searchParams.set('mcc_id', mccId);
+      
+      const res = await fetch(url.toString());
+      
+      // Check response status before parsing JSON
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.error('API error:', res.status, errorText);
+        setError(`Failed to load accounts (${res.status}). Please try again.`);
+        setSubAccounts([]);
+        return;
+      }
+      
       const data = await res.json();
+      
+      // Validate response structure
+      if (!data || !Array.isArray(data.accounts)) {
+        console.warn('Invalid response structure:', data);
+        setError('Invalid response from server. Please try again.');
+        setSubAccounts([]);
+        return;
+      }
       
       const accounts = data.accounts || [];
       setSubAccounts(accounts);
@@ -308,7 +376,7 @@ const getActiveItemFromPath = (pathname: string): string => {
       console.log("Fresh accounts for customer", customerId, accounts);
     } catch (error) {
       console.error('Error fetching sub accounts:', error);
-      setError('Unable to load customer accounts. Please try again.');
+      setError('Unable to load customer accounts. Please check your connection and try again.');
       setSubAccounts([]); // Clear on error
     } finally {
       setLoadingSubAccounts(false);

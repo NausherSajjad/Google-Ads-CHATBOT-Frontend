@@ -244,6 +244,7 @@ const keywords: Keyword[] = useMemo(() =>
   };
 
   const [perKeywordThresholds, setPerKeywordThresholds] = useState<Record<string, { spend?: number; clicks?: number }>>({});
+  const [keywordSaveStatus, setKeywordSaveStatus] = useState<Record<string, 'saving' | 'saved' | 'error'>>({});
   const handleSetKeywordThresholds = async (kw: Keyword) => {
     try {
       const values = perKeywordThresholds[kw.id] || {};
@@ -251,13 +252,30 @@ const keywords: Keyword[] = useMemo(() =>
         console.warn('Missing campaign_id for keyword', kw.id);
         return;
       }
+      setKeywordSaveStatus(prev => ({ ...prev, [kw.id]: 'saving' }));
       await saveKeywordMatrices({
         campaign_id: kw.campaignId,
         spend_threshold: typeof values.spend === 'number' ? values.spend : undefined,
         click_threshold: typeof values.clicks === 'number' ? values.clicks : undefined,
       });
+      setKeywordSaveStatus(prev => ({ ...prev, [kw.id]: 'saved' }));
+      setTimeout(() => {
+        setKeywordSaveStatus(prev => {
+          const next = { ...prev };
+          delete next[kw.id];
+          return next;
+        });
+      }, 1500);
     } catch (e) {
       console.warn('Failed to save keyword matrices', e);
+      setKeywordSaveStatus(prev => ({ ...prev, [kw.id]: 'error' }));
+      setTimeout(() => {
+        setKeywordSaveStatus(prev => {
+          const next = { ...prev };
+          delete next[kw.id];
+          return next;
+        });
+      }, 2000);
     }
   };
 
@@ -611,13 +629,19 @@ const keywords: Keyword[] = useMemo(() =>
                                   min={0}
                                 />
                               </div>
-                              <div className="flex">
+                            <div className="flex">
                                 <button
                                   className="mt-1 w-full px-3 py-1.5 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors disabled:opacity-50"
                                   onClick={() => handleSetKeywordThresholds(keyword)}
-                                  disabled={!keyword.campaignId}
+                                  disabled={!keyword.campaignId || keywordSaveStatus[keyword.id] === 'saving'}
                                 >
-                                  Set
+                                  {keywordSaveStatus[keyword.id] === 'saving'
+                                    ? 'Saving...'
+                                    : keywordSaveStatus[keyword.id] === 'saved'
+                                      ? 'Saved'
+                                      : keywordSaveStatus[keyword.id] === 'error'
+                                        ? 'Retry'
+                                        : 'Set'}
                                 </button>
                               </div>
                             </div>

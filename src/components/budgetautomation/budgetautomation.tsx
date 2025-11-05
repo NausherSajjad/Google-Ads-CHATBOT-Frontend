@@ -320,36 +320,83 @@ const budgetHistory = automation?.budgetHistory || [];
     console.log("API: Emergency pause all campaigns");
   };
 
-  const handleBudgetChange = async (campaignId: string, budget: number, campaignName?: string) => {
-    // update local input state immediately to allow free typing
+  const handleBudgetChange = (campaignId: string, budget: number) => {
+    // Update local input state immediately to allow free typing (no API call on change)
     setEditableBudgets(prev => ({ ...prev, [campaignId]: isNaN(budget) ? 0 : budget }));
     setCampaigns(campaigns.map(campaign => 
       campaign.id === campaignId 
         ? { ...campaign, monthlyBudget: budget }
         : campaign
     ));
-    try {
-      const { mccId, customerId } = getRequiredIds();
-      const name = campaignName || campaigns.find(c => c.id === campaignId)?.name || '';
-      if (!name) return;
-      await adjustCampaignBudget({ mccId, customerId, campaignName: name, newBudget: budget });
-    } catch (e) {
-      console.warn('Failed to adjust budget', e);
-    }
   };
 
   const handleSetBudgetThreshold = async (campaignId: string) => {
+    if (!campaignId) return;
+    
+    const campaign = campaigns.find(c => c.id === campaignId);
+    const campaignName = campaign?.name || '';
+    if (!campaignName) {
+      console.warn('Missing campaign name for', campaignId);
+      return;
+    }
+    
+    // Get current values from editable state or defaults
+    const budgetValue = editableBudgets[campaignId] ?? campaign?.monthlyBudget ?? 0;
+    const thresholdValue = editableThresholds[campaignId] ?? campaign?.threshold ?? parseInt(defaultThreshold);
+    
+    // Check if budget or threshold has been set (non-zero/non-default)
+    const hasBudget = budgetValue > 0 && budgetValue !== (campaign?.monthlyBudget ?? 0);
+    const hasThreshold = thresholdValue !== (campaign?.threshold ?? parseInt(defaultThreshold));
+    
+    if (!hasBudget && !hasThreshold) {
+      // Nothing to save
+      return;
+    }
+    
+    setInitializing(true);
+    const errors: string[] = [];
+    
     try {
-      const threshold = editableThresholds[campaignId] ?? parseInt(defaultThreshold);
-      const budget = editableBudgets[campaignId] ?? campaigns.find(c => c.id === campaignId)?.monthlyBudget ?? 0;
-      if (!campaignId) return;
-      await saveThresholds({
-        campaign_id: campaignId,
-        threshold_percent: Number.isNaN(Number(threshold)) ? undefined : Number(threshold),
-        budget: Number.isNaN(Number(budget)) ? undefined : Number(budget),
-      });
+      const { mccId, customerId } = getRequiredIds();
+      
+      // If budget field is set, call adjustCampaignBudget
+      if (hasBudget && budgetValue > 0) {
+        try {
+          await adjustCampaignBudget({ mccId, customerId, campaignName, newBudget: budgetValue });
+          console.log('Budget updated successfully');
+        } catch (e) {
+          console.error('Failed to adjust budget', e);
+          errors.push('Failed to update budget');
+        }
+      }
+      
+      // If threshold field is set, call saveThresholds
+      if (hasThreshold) {
+        try {
+          await saveThresholds({
+            campaign_id: campaignId,
+            threshold_percent: Number.isNaN(Number(thresholdValue)) ? undefined : Number(thresholdValue),
+            budget: hasBudget && budgetValue > 0 ? Number(budgetValue) : undefined,
+          });
+          console.log('Threshold saved successfully');
+        } catch (e) {
+          console.error('Failed to save thresholds', e);
+          errors.push('Failed to save threshold');
+        }
+      }
+      
+      // Show success message if no errors
+      if (errors.length === 0) {
+        // Optionally show a success indicator (could add toast notification here)
+        console.log('Settings saved successfully');
+      } else {
+        console.warn('Some operations failed:', errors.join(', '));
+      }
+      
     } catch (e) {
-      console.warn('Failed to save thresholds', e);
+      console.error('Error in handleSetBudgetThreshold', e);
+    } finally {
+      setInitializing(false);
     }
   };
 
@@ -671,7 +718,7 @@ const budgetHistory = automation?.budgetHistory || [];
                                 value={editableBudgets[campaign.id] ?? campaign.monthlyBudget}
                                 onChange={(e) => {
                                   const nextVal = e.target.value === '' ? 0 : Number(e.target.value);
-                                  handleBudgetChange(campaign.id, Number.isNaN(nextVal) ? 0 : nextVal, campaign.name);
+                                  handleBudgetChange(campaign.id, Number.isNaN(nextVal) ? 0 : nextVal);
                                 }}
                                 min="0"
                                 className="w-20 h-8 text-xs bg-white border-gray-200"
@@ -683,9 +730,10 @@ const budgetHistory = automation?.budgetHistory || [];
                               variant="outline"
                               size="sm"
                               onClick={() => handleSetBudgetThreshold(campaign.id)}
+                              disabled={initializing}
                               className="h-8 px-3 text-xs border-gray-200"
                             >
-                              Set
+                              {initializing ? 'Saving...' : 'Set'}
                             </Button>
 
                           </div>

@@ -253,11 +253,10 @@ export async function fetchKeywordOptimization({
     const base = BASE_URL || 'http://127.0.0.1:8000';
     const url = new URL(`${base}/campaign/keyword_optimization_stream`);
     // include mcc_id and customer_id so backend can scope the data
-    try {
-        const { mccId, customerId } = getRequiredIds();
-        url.searchParams.set('mcc_id', mccId);
-        url.searchParams.set('customer_id', customerId);
-    } catch {}
+    // Strict: if IDs are missing, fail fast instead of sending incomplete requests
+    const { mccId, customerId } = getRequiredIds();
+    url.searchParams.set('mcc_id', mccId);
+    url.searchParams.set('customer_id', customerId);
     url.searchParams.set('spend_threshold', String(spendThreshold));
     // url.searchParams.set('click_threshold', String(clickThreshold)); // commented per request: only send spend threshold
     // also include unified 'threshold' for compatibility if backend reads a single threshold
